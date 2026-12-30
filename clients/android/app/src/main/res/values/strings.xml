@@ -13,7 +13,7 @@
     <string name="stale">Порядок изменился. Проверь задачу в приложении.</string>
     <string name="retry">Не удалось подтвердить завершение. Открой приложение, чтобы обновить список.</string>
     <string name="login_failed">Не удалось войти. Проверь подключение и повтори вход.</string>
-    <string name="denied">У этого аккаунта нет доступа.</string>
+    <string name="denied">Яндекс подтвердил вход для другого приложения. Повтори вход в Destructor.</string>
     <string name="login_cancelled">Вход отменён или время ожидания истекло.</string>
     <string name="expired">Сессия истекла. Войди снова.</string>
     <string name="unavailable">Не удалось открыть хранилище на устройстве.</string>

@@ -24,7 +24,7 @@ def verify(archive):
             receive.receive(f"store {release} {checksum}", stream, base)
         folder = base / "artifacts" / release
         subprocess.run(["sha256sum", "--check", "SHA256SUMS"], cwd=folder, check=True)
-        config = BytesIO(b'{"clientId":"testclient","ownerId":"100001"}')
+        config = BytesIO(b'{"clientId":"testclient","clientSecret":"fixture-only"}')
         with patch("receive.service") as service, patch("receive.verify") as health:
             receive.receive(f"activate {release}", config, base)
             service.assert_called_once_with("restart")
@@ -32,7 +32,7 @@ def verify(archive):
         current = (base / "current").resolve(strict=True)
         if any((current / name).exists() for name in (receive.WINDOWS, receive.ANDROID)):
             raise ValueError("A client package ended up in the running API directory")
-        subprocess.run([sys.executable, Path(__file__).with_name("smoke-server.py"), current], check=True)
+        subprocess.run([sys.executable, Path(__file__).with_name("smoke-server.py"), current, release], check=True)
 
 
 if __name__ == "__main__":

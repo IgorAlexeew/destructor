@@ -28,8 +28,8 @@ case "$operation" in
     ;;
   activate)
     : "${YANDEX_CLIENT_ID:?Missing YANDEX_CLIENT_ID}"
-    : "${YANDEX_OWNER_ID:?Missing YANDEX_OWNER_ID}"
-    python3 -c 'import json, os; print(json.dumps({"clientId": os.environ["YANDEX_CLIENT_ID"], "ownerId": os.environ["YANDEX_OWNER_ID"]}))' |
+    : "${YANDEX_CLIENT_SECRET:?Missing YANDEX_CLIENT_SECRET}"
+    python3 -c 'import json, os; print(json.dumps({"clientId": os.environ["YANDEX_CLIENT_ID"], "clientSecret": os.environ["YANDEX_CLIENT_SECRET"]}))' |
       "${target[@]}" "activate $release"
     ;;
   *) echo 'Use store or activate' >&2; exit 1 ;;

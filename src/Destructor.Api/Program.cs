@@ -18,7 +18,7 @@ builder.WebHost.ConfigureKestrel(options =>
     options.Limits.MaxRequestBodySize = 64 * 1024;
 });
 builder.Services.AddSingleton(provider => YandexSettings.Read(provider.GetRequiredService<IConfiguration>()));
-builder.Services.AddSingleton(provider => provider.GetRequiredService<YandexSettings>().Owner);
+builder.Services.AddSingleton(provider => provider.GetRequiredService<YandexSettings>().Credentials);
 builder.Services.AddHttpClient<IIdentityProvider, YandexIdentityProvider>(client =>
 {
     client.Timeout = TimeSpan.FromSeconds(10);
@@ -42,6 +42,11 @@ builder.Services.AddAuthenticationCore(options => options.DefaultScheme = Device
 new AuthenticationBuilder(builder.Services)
     .AddScheme<AuthenticationSchemeOptions, DeviceAuthentication>(DeviceAuthentication.SchemeName, _ => { });
 builder.Services.AddAuthorization();
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddScoped(provider =>
+    provider.GetRequiredService<IHttpContextAccessor>().HttpContext?.Features.Get<AuthenticatedSession>()
+    ?? throw new InvalidOperationException("Для работы с задачами нужна подтверждённая сессия."));
+builder.Services.AddScoped(provider => provider.GetRequiredService<AuthenticatedSession>().Account);
 
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton(provider =>
@@ -49,8 +54,8 @@ builder.Services.AddSingleton(provider =>
     var file = provider.GetRequiredService<IConfiguration>()["DatabasePath"] ?? "data/destructor.db";
     return new SqliteDatabase(Path.GetFullPath(file, builder.Environment.ContentRootPath));
 });
-builder.Services.AddSingleton<ITaskStore, SqliteTaskStore>();
-builder.Services.AddSingleton<TaskService>();
+builder.Services.AddScoped<ITaskStore, SqliteTaskStore>();
+builder.Services.AddScoped<TaskService>();
 builder.Services.Configure<RouteHandlerOptions>(options => options.ThrowOnBadRequest = true);
 builder.Services.ConfigureHttpJsonOptions(options =>
 {
@@ -72,9 +77,9 @@ app.UseApiErrors();
 app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
-app.MapGet("/health", (ITaskStore store, IConfiguration config) =>
+app.MapGet("/health", (SqliteDatabase database, IConfiguration config) =>
 {
-    _ = store.ReadSnapshot(null);
+    database.CheckHealth();
     return Results.Ok(new { status = "ok", release = config["Deployment:Release"] });
 }).AllowAnonymous().ExcludeFromDescription();
 app.MapOpenApi().RequireAuthorization();

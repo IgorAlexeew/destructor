@@ -44,6 +44,8 @@ public sealed class SignInTests
         Assert.Equal(State, query["state"]);
         Assert.Equal("code", query["response_type"]);
         Assert.Equal("login:info", query["scope"]);
+        Assert.Equal("yes", query["force_confirm"]);
+        Assert.False(query.ContainsKey("client_secret"));
         Assert.Equal(TestServer.ClientId, query["client_id"]);
         Assert.Equal("https://tasks.example.org/api/v1/auth/yandex/callback", query["redirect_uri"]);
         Assert.True(start.Headers.CacheControl!.NoStore);
@@ -114,6 +116,7 @@ public sealed class SignInTests
         var raw = await signIn.Content.ReadAsStringAsync();
         Assert.DoesNotContain(YandexStub.ProviderToken, raw);
         Assert.DoesNotContain("refresh_token", raw);
+        Assert.DoesNotContain(TestServer.ClientSecret, raw);
         var issued = JsonSerializer.Deserialize<IssuedSession>(raw, Json)!;
         Assert.Equal(ClientDevice.Android, issued.Session.Device);
         Assert.Equal(TimeSpan.FromDays(90), issued.Session.ExpiresAt - issued.Session.CreatedAt);
@@ -133,6 +136,7 @@ public sealed class SignInTests
         var stored = Encoding.ASCII.GetString(await File.ReadAllBytesAsync(server.DatabasePath));
         Assert.DoesNotContain(issued.AccessToken, stored);
         Assert.DoesNotContain(YandexStub.ProviderToken, stored);
+        Assert.DoesNotContain(TestServer.ClientSecret, stored);
 
         using var revoke = await windows.DeleteAsync($"{Sessions}/{issued.Session.Id}");
         Assert.Equal(HttpStatusCode.NoContent, revoke.StatusCode);
@@ -142,12 +146,14 @@ public sealed class SignInTests
     }
 
     [Theory]
-    [InlineData("otheruser", "testclient01", 200, 403, "account_denied")]
+    [InlineData("otheruser", "testclient01", 200, 401, "identity_rejected")]
+    [InlineData("", "testclient01", 200, 401, "identity_rejected")]
+    [InlineData("100002", "", 200, 401, "identity_rejected")]
     [InlineData("100001", "otherclient", 200, 403, "account_denied")]
     [InlineData("100001", "testclient01", 400, 401, "identity_rejected")]
     [InlineData("100001", "testclient01", 503, 503, "identity_unavailable")]
     [InlineData("100001", "testclient01", 302, 503, "identity_unavailable")]
-    public async Task WrongAccountOrFailedProviderCannotOpenASession(string userId, string clientId,
+    public async Task InvalidProfileOrFailedProviderCannotOpenASession(string userId, string clientId,
         int providerStatus, int status, string code)
     {
         using var server = new TestServer();
@@ -159,6 +165,53 @@ public sealed class SignInTests
         using var authorized = server.Device();
         var list = await authorized.GetFromJsonAsync<ActiveSessions>(Sessions, Json);
         Assert.Single(list!.Sessions);
+    }
+
+    [Fact]
+    public async Task DifferentYandexLoginsHaveSeparateTasksAndCannotRevokeEachOthersDevices()
+    {
+        using var server = new TestServer();
+        var provider = new YandexStub();
+        using var client = ClientWithProvider(server, provider);
+        async Task<IssuedSession> Login(string userId)
+        {
+            provider.UserId = userId;
+            client.DefaultRequestHeaders.Authorization = null;
+            using var response = await SignIn(client);
+            var session = await Read<IssuedSession>(response, HttpStatusCode.OK);
+            client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", session.AccessToken);
+            return session;
+        }
+
+        var first = await Login(TestServer.UserId);
+        var task = await client.Change(HttpMethod.Post, "", 0, new { title = "Моя задача" });
+        var second = await Login("100002");
+        Assert.Empty((await client.ReadPage()).Items);
+        var other = await client.Change(HttpMethod.Post, "", 0, new { title = "Другая задача" });
+        var devices = await client.GetFromJsonAsync<ActiveSessions>(Sessions, Json);
+        Assert.Equal(second.Session, Assert.Single(devices!.Sessions));
+        Assert.Equal(second.Session.Id, devices.CurrentSessionId);
+        using var revoke = await client.DeleteAsync($"{Sessions}/{first.Session.Id}");
+        Assert.Equal(HttpStatusCode.NoContent, revoke.StatusCode);
+        Assert.Equal(other.Item, Assert.Single((await client.ReadPage()).Items));
+
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", first.AccessToken);
+        Assert.Equal(task.Item, Assert.Single((await client.ReadPage()).Items));
+        await Login(TestServer.UserId);
+        Assert.Equal(task.Item, Assert.Single((await client.ReadPage()).Items));
+        Assert.Equal(2, (await client.GetFromJsonAsync<ActiveSessions>(Sessions, Json))!.Sessions.Count);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("invalid secret")]
+    public void MissingOrMalformedClientSecretPreventsStartupWithoutRevealingIt(string secret)
+    {
+        using var server = new TestServer();
+        using var app = server.WithWebHostBuilder(builder => builder.UseSetting("Yandex:ClientSecret", secret));
+        var error = Assert.Throws<InvalidOperationException>(() => app.CreateClient());
+        Assert.Contains("Yandex__ClientSecret", error.Message);
+        if (secret.Length > 0) Assert.DoesNotContain(secret, error.ToString());
     }
 
     [Fact]
@@ -180,7 +233,7 @@ public sealed class SignInTests
     }
 
     [Fact]
-    public void ExpiryAndAccountChangesInvalidateSessionsAcrossRestarts()
+    public void SessionsRemainBoundToTheProviderAccountUntilExpiryAcrossRestarts()
     {
         using var server = new TestServer();
         var store = server.Services.GetRequiredService<ISessionStore>();
@@ -188,10 +241,12 @@ public sealed class SignInTests
         var now = DateTimeOffset.UtcNow;
         var issued = store.Issue(owner, new DeviceSession(Guid.NewGuid(), ClientDevice.Android, now, now.AddMinutes(2)));
         var reopened = new SqliteSessionStore(new Infrastructure.SqliteDatabase(server.DatabasePath));
-        Assert.Equal(issued.Session, reopened.Find(owner, issued.AccessToken, now));
-        Assert.Null(reopened.Find(owner with { UserId = "222" }, issued.AccessToken, now));
-        Assert.Null(reopened.Find(owner with { ClientId = "newclient" }, issued.AccessToken, now));
-        Assert.Null(reopened.Find(owner, issued.AccessToken, issued.Session.ExpiresAt));
+        var other = owner with { UserId = "222" };
+        Assert.Empty(reopened.List(other, now));
+        reopened.Revoke(other, issued.Session.Id);
+        Assert.Equal(new AuthenticatedSession(owner, issued.Session), reopened.Find(owner.ClientId, issued.AccessToken, now));
+        Assert.Null(reopened.Find("newclient", issued.AccessToken, now));
+        Assert.Null(reopened.Find(owner.ClientId, issued.AccessToken, issued.Session.ExpiresAt));
         Assert.Empty(reopened.List(owner, issued.Session.ExpiresAt));
     }
 
@@ -209,6 +264,7 @@ public sealed class SignInTests
     {
         public const string ProviderToken = "test-provider-token";
         public int Calls { get; private set; }
+        public string UserId { get; set; } = user;
 
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellation)
         {
@@ -221,7 +277,7 @@ public sealed class SignInTests
                 Assert.Equal(TestServer.ClientId, fields["client_id"]);
                 Assert.Equal(expectedCode, fields["code"]);
                 Assert.Equal(Verifier, fields["code_verifier"]);
-                Assert.False(fields.ContainsKey("client_secret"));
+                Assert.Equal(TestServer.ClientSecret, fields["client_secret"]);
                 return new HttpResponseMessage(status)
                 {
                     Content = JsonContent.Create(new { access_token = ProviderToken, refresh_token = "test-refresh-token" })
@@ -233,7 +289,7 @@ public sealed class SignInTests
             Assert.Equal($"OAuth {ProviderToken}", request.Headers.Authorization?.ToString());
             return new HttpResponseMessage(HttpStatusCode.OK)
             {
-                Content = JsonContent.Create(new { id = user, client_id = client })
+                Content = JsonContent.Create(new { id = UserId, client_id = client })
             };
         }
     }

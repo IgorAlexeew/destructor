@@ -1,4 +1,3 @@
-using System.Security.Claims;
 using Destructor.Application;
 using Destructor.Application.Access;
 using Microsoft.AspNetCore.Mvc;
@@ -38,21 +37,19 @@ internal static class AuthEndpoints
         yandex.MapGet("/callback", Callback).WithName("ReturnToDevice")
             .WithSummary("Вернуть одноразовый код и состояние в приложение").Produces(302);
         yandex.MapPost("/session", SignIn).RequireRateLimiting("sign-in")
-            .WithName("SignInWithYandex").WithSummary("Подтвердить Яндекс ID владельца и открыть сессию устройства")
+            .WithName("SignInWithYandex").WithSummary("Подтвердить Яндекс ID и открыть сессию этого аккаунта")
             .Produces<IssuedSession>().ProducesProblem(401).ProducesProblem(403).ProducesProblem(429).ProducesProblem(503);
 
         var sessions = auth.MapGroup("/sessions").RequireAuthorization().ProducesProblem(401);
-        sessions.MapGet("/", (ClaimsPrincipal user, SessionService service) =>
-                new ActiveSessions(Current(user), service.List()))
-            .WithName("ListSessions").WithSummary("Получить активные сессии и идентификатор текущего устройства");
-        sessions.MapDelete("/{id:guid}", (Guid id, SessionService service) =>
+        sessions.MapGet("/", (AuthenticatedSession login, SessionService service) =>
+                new ActiveSessions(login.Session.Id, service.List(login.Account)))
+            .WithName("ListSessions").WithSummary("Получить активные сессии своего аккаунта и ID текущей сессии");
+        sessions.MapDelete("/{id:guid}", (Guid id, AuthenticatedSession login, SessionService service) =>
             {
-                service.Revoke(id);
+                service.Revoke(login.Account, id);
                 return Results.NoContent();
-            }).WithName("RevokeSession").WithSummary("Закрыть сессию на выбранном устройстве").Produces(204);
+            }).WithName("RevokeSession").WithSummary("Закрыть свою сессию на выбранном устройстве").Produces(204);
     }
-
-    private static Guid Current(ClaimsPrincipal user) => Guid.Parse(user.FindFirstValue(ClaimTypes.NameIdentifier)!);
 
     private static IResult Authorize(YandexSettings settings, [FromQuery(Name = "code_challenge")] string challenge,
         string state)
@@ -64,7 +61,8 @@ internal static class AuthEndpoints
             new Dictionary<string, string?>
             {
                 ["response_type"] = "code",
-                ["client_id"] = settings.Owner.ClientId,
+                ["client_id"] = settings.Credentials.ClientId,
+                ["force_confirm"] = "yes",
                 ["redirect_uri"] = settings.RedirectUri.AbsoluteUri,
                 ["scope"] = "login:info",
                 ["state"] = state,

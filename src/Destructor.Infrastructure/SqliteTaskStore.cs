@@ -1,31 +1,37 @@
 using System.Globalization;
 using Destructor.Application;
+using Destructor.Application.Access;
 using Destructor.Domain;
 using Microsoft.Data.Sqlite;
 
 namespace Destructor.Infrastructure;
 
-public sealed class SqliteTaskStore(SqliteDatabase database) : ITaskStore
+public sealed class SqliteTaskStore(SqliteDatabase database, ExternalAccount account) : ITaskStore
 {
     private const string SelectTask = """
         SELECT id, title, notes, list, position, created_at, updated_at, completed_at, icon FROM tasks
+        WHERE board_id = $board
         """;
 
     public TaskPage ReadPage(TaskQuery query) => database.InTransaction(write: false, command =>
     {
-        var (revision, sizes) = ReadBoard(command);
-        command.CommandText = "SELECT COUNT(*) FROM tasks WHERE completed_at IS NOT NULL;";
+        var (board, revision, sizes) = ReadBoard(command);
+        if (board is null)
+            return new TaskPage(0, sizes, 0, []);
+
+        BindBoard(command, board.Value);
+        command.CommandText = "SELECT COUNT(*) FROM tasks WHERE board_id = $board AND completed_at IS NOT NULL;";
         var completed = checked((int)(long)command.ExecuteScalar()!);
 
         if (query.View == TaskView.Completed)
         {
             command.CommandText = SelectTask +
-                " WHERE completed_at IS NOT NULL ORDER BY completed_at DESC, id DESC";
+                " AND completed_at IS NOT NULL ORDER BY completed_at DESC, id DESC";
         }
         else
         {
             command.CommandText = SelectTask +
-                " WHERE list = $list AND position IS NOT NULL ORDER BY position";
+                " AND list = $list AND position IS NOT NULL ORDER BY position";
             command.Parameters.AddWithValue("$list", query.View == TaskView.Required
                 ? nameof(TaskList.Required) : nameof(TaskList.Pile));
         }
@@ -45,11 +51,12 @@ public sealed class SqliteTaskStore(SqliteDatabase database) : ITaskStore
 
     public TaskSnapshot ReadSnapshot(Guid? id) => database.InTransaction(write: false, command =>
     {
-        var (revision, sizes) = ReadBoard(command);
+        var (board, revision, sizes) = ReadBoard(command);
         TaskItem? item = null;
-        if (id.HasValue)
+        if (board.HasValue && id.HasValue)
         {
-            command.CommandText = SelectTask + " WHERE id = $id;";
+            BindBoard(command, board.Value);
+            command.CommandText = SelectTask + " AND id = $id;";
             command.Parameters.AddWithValue("$id", id.Value.ToString("D"));
             using var reader = command.ExecuteReader();
             if (reader.Read())
@@ -61,10 +68,24 @@ public sealed class SqliteTaskStore(SqliteDatabase database) : ITaskStore
     public long Commit(long expectedRevision, TaskItem? previous, TaskItem? current) => database.InTransaction(write: true, command =>
     {
         var revision = previous == current ? expectedRevision : checked(expectedRevision + 1);
-        command.CommandText = "UPDATE board SET revision = $next WHERE id = 1 AND revision = $expected;";
+        BindAccount(command);
+        if (expectedRevision == 0)
+        {
+            command.CommandText = """
+                INSERT INTO boards (client_id, user_id, revision) VALUES ($client, $user, 0)
+                ON CONFLICT (client_id, user_id) DO NOTHING;
+                """;
+            command.ExecuteNonQuery();
+        }
+
+        command.CommandText = """
+            UPDATE boards SET revision = $next
+            WHERE client_id = $client AND user_id = $user AND revision = $expected
+            RETURNING id;
+            """;
         command.Parameters.AddWithValue("$expected", expectedRevision);
         command.Parameters.AddWithValue("$next", revision);
-        if (command.ExecuteNonQuery() != 1)
+        if (command.ExecuteScalar() is not long board)
             throw new RevisionConflictException();
 
         if (previous != current)
@@ -73,30 +94,43 @@ public sealed class SqliteTaskStore(SqliteDatabase database) : ITaskStore
             // SQLite checks uniqueness after each row. Temporarily reserve the
             // affected positions in the negative range inside this transaction.
             foreach (var shift in shifts)
-                StageShift(command, shift);
+                StageShift(command, board, shift);
 
-            WriteTask(command, previous, current);
+            WriteTask(command, board, previous, current);
 
             foreach (var shift in shifts)
-                FinishShift(command, shift);
+                FinishShift(command, board, shift);
         }
 
         return revision;
     });
 
-    private static (long Revision, ListSizes Sizes) ReadBoard(SqliteCommand command)
+    private void BindAccount(SqliteCommand command)
     {
+        command.Parameters.AddWithValue("$client", account.ClientId);
+        command.Parameters.AddWithValue("$user", account.UserId);
+    }
+
+    private static void BindBoard(SqliteCommand command, long board)
+    {
+        command.Parameters.Clear();
+        command.Parameters.AddWithValue("$board", board);
+    }
+
+    private (long? Board, long Revision, ListSizes Sizes) ReadBoard(SqliteCommand command)
+    {
+        BindAccount(command);
         command.CommandText = """
-            SELECT revision,
-                (SELECT COUNT(*) FROM tasks WHERE list = 'Required' AND position IS NOT NULL),
-                (SELECT COUNT(*) FROM tasks WHERE list = 'Pile' AND position IS NOT NULL)
-            FROM board WHERE id = 1;
+            SELECT b.id, b.revision,
+                (SELECT COUNT(*) FROM tasks WHERE board_id = b.id AND list = 'Required' AND position IS NOT NULL),
+                (SELECT COUNT(*) FROM tasks WHERE board_id = b.id AND list = 'Pile' AND position IS NOT NULL)
+            FROM boards b WHERE b.client_id = $client AND b.user_id = $user;
             """;
         using var reader = command.ExecuteReader();
         if (!reader.Read())
-            throw new InvalidOperationException("Не найдена версия списка задач.");
+            return (null, 0, new ListSizes(0, 0));
 
-        return (reader.GetInt64(0), new ListSizes(reader.GetInt32(1), reader.GetInt32(2)));
+        return (reader.GetInt64(0), reader.GetInt64(1), new ListSizes(reader.GetInt32(2), reader.GetInt32(3)));
     }
 
     private static TaskItem ReadTask(SqliteDataReader row) => TaskItem.Restore(
@@ -113,12 +147,12 @@ public sealed class SqliteTaskStore(SqliteDatabase database) : ITaskStore
     private static string WriteTime(DateTimeOffset time) =>
         time.ToUniversalTime().ToString("O", CultureInfo.InvariantCulture);
 
-    private static void StageShift(SqliteCommand command, PositionShift shift)
+    private static void StageShift(SqliteCommand command, long board, PositionShift shift)
     {
-        command.Parameters.Clear();
+        BindBoard(command, board);
         command.CommandText = """
             UPDATE tasks SET position = -position
-            WHERE list = $list AND position BETWEEN $first AND $last;
+            WHERE board_id = $board AND list = $list AND position BETWEEN $first AND $last;
             """;
         command.Parameters.AddWithValue("$list", shift.List.ToString());
         command.Parameters.AddWithValue("$first", shift.First);
@@ -126,37 +160,37 @@ public sealed class SqliteTaskStore(SqliteDatabase database) : ITaskStore
         command.ExecuteNonQuery();
     }
 
-    private static void FinishShift(SqliteCommand command, PositionShift shift)
+    private static void FinishShift(SqliteCommand command, long board, PositionShift shift)
     {
-        command.Parameters.Clear();
+        BindBoard(command, board);
         command.CommandText = """
             UPDATE tasks SET position = -position + $delta
-            WHERE list = $list AND position < 0;
+            WHERE board_id = $board AND list = $list AND position < 0;
             """;
         command.Parameters.AddWithValue("$list", shift.List.ToString());
         command.Parameters.AddWithValue("$delta", shift.Delta);
         command.ExecuteNonQuery();
     }
 
-    private static void WriteTask(SqliteCommand command, TaskItem? previous, TaskItem? current)
+    private static void WriteTask(SqliteCommand command, long board, TaskItem? previous, TaskItem? current)
     {
-        command.Parameters.Clear();
+        BindBoard(command, board);
         command.Parameters.AddWithValue("$id", (current ?? previous!).Id.ToString("D"));
         if (current is null)
         {
-            command.CommandText = "DELETE FROM tasks WHERE id = $id;";
+            command.CommandText = "DELETE FROM tasks WHERE board_id = $board AND id = $id;";
         }
         else
         {
             command.CommandText = previous is null
                 ? """
-                  INSERT INTO tasks (id, title, notes, list, position, created_at, updated_at, completed_at, icon)
-                  VALUES ($id, $title, $notes, $list, $position, $created, $updated, $completed, $icon);
+                  INSERT INTO tasks (id, board_id, title, notes, list, position, created_at, updated_at, completed_at, icon)
+                  VALUES ($id, $board, $title, $notes, $list, $position, $created, $updated, $completed, $icon);
                   """
                 : """
                   UPDATE tasks SET title = $title, notes = $notes, list = $list, position = $position,
                       updated_at = $updated, completed_at = $completed, icon = $icon
-                  WHERE id = $id;
+                  WHERE board_id = $board AND id = $id;
                   """;
             if (previous is null)
                 command.Parameters.AddWithValue("$created", WriteTime(current.CreatedAt));

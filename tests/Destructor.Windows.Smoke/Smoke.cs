@@ -37,7 +37,7 @@ internal sealed class Smoke : Form
             {
                 TestEdge();
                 await TestHostAsync().WaitAsync(TimeSpan.FromSeconds(55));
-                Console.WriteLine("WebView2, login, storage, CRUD, undo, logout and activation checks passed.");
+                Console.WriteLine("WebView2, login, storage, CRUD, undo, logout, account switching and activation checks passed.");
             }
             catch (Exception e) { Console.Error.WriteLine(e); Environment.ExitCode = 1; }
             finally { Close(); }
@@ -99,21 +99,7 @@ internal sealed class Smoke : Form
             document.querySelector('.welcome-copy p').getBoundingClientRect().bottom <
             document.querySelector('.login').getBoundingClientRect().top
             """) == "true", "login message must stay above the button");
-        await ClickAsync(".login");
-        for (var i = 0; i < 30 && target == null; i++) await Task.Delay(50);
-        var url = target ?? throw new InvalidOperationException("login");
-        using var http = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false });
-        using var redirect = await http.GetAsync(url);
-        var state = HttpUtility.ParseQueryString(url.Query)["state"];
-        Require(redirect.StatusCode == HttpStatusCode.Found &&
-            redirect.Headers.Location?.Host == "oauth.yandex.ru", "start");
-        using var callback = await http.GetAsync(new Uri(Api, $"auth/yandex/callback?state={state}&code=00%2Btest%2FCode%3D"));
-        var raw = callback.Headers.Location!.OriginalString;
-        Require(!(await device.AuthorizeAsync(raw.Replace(state!, "wrong"))).SignedIn, "state");
-        var signedIn = await device.AuthorizeAsync(raw);
-        Require(signedIn.SignedIn, signedIn.Error ?? "exchange");
-        Require(storage.Read<PendingLogin>() == null, "consumed");
-        page.Notify("signedIn", signedIn);
+        var raw = await LoginAsync(device, page);
         await WaitFor(".hero");
         await TakeScreenshotAsync("main");
         await TestScrollingAsync();
@@ -147,12 +133,56 @@ internal sealed class Smoke : Form
             var bytes = File.ReadAllBytes(Path.Combine(folder.FullName, "Snapshot.dat"));
             Require(!Encoding.UTF8.GetString(bytes).Contains("title"), "protected snapshot");
         }
+        var snapshot = storage.Read<Snapshot>()!;
+        await LogoutAsync(page);
+        Require(!(await device.AuthorizeAsync(raw)).SignedIn, "one-time login");
+
+        // Simulate an interrupted cleanup. A second account must start empty.
+        storage.Save(snapshot);
+        await LoginAsync(device, page);
+        await WaitFor(".feed.primary .blank");
+        var other = storage.Read<Snapshot>()!;
+        Require(other.Session != snapshot.Session && other.Board.GetProperty("revision").GetInt64() == 0,
+            "independent second account");
+        await TakeScreenshotAsync("second-account");
+        await LogoutAsync(page);
+        await LoginAsync(device, page);
+        await WaitFor(".hero");
+        var restored = storage.Read<Snapshot>()!;
+        Require(restored.Board.GetProperty("main").GetRawText() == snapshot.Board.GetProperty("main").GetRawText(),
+            "restore first account");
+        await LogoutAsync(page);
+    }
+
+    private async Task<string> LoginAsync(Device device, LocalPage page)
+    {
+        target = null;
+        await ClickAsync(".login");
+        for (var i = 0; i < 30 && target == null; i++) await Task.Delay(50);
+        var url = target ?? throw new InvalidOperationException("login");
+        using var http = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false });
+        using var redirect = await http.GetAsync(url);
+        var state = HttpUtility.ParseQueryString(url.Query)["state"];
+        Require(redirect.StatusCode == HttpStatusCode.Found &&
+            redirect.Headers.Location?.Host == "oauth.yandex.ru", "start");
+        using var callback = await http.GetAsync(new Uri(Api, $"auth/yandex/callback?state={state}&code=00%2Btest%2FCode%3D"));
+        var raw = callback.Headers.Location!.OriginalString;
+        Require(!(await device.AuthorizeAsync(raw.Replace(state!, "wrong"))).SignedIn, "state");
+        var signedIn = await device.AuthorizeAsync(raw);
+        Require(signedIn.SignedIn, signedIn.Error ?? "exchange");
+        Require(storage.Read<PendingLogin>() == null, "consumed");
+        Require(signedIn.Cache == null, "another login must not inherit a snapshot");
+        page.Notify("signedIn", signedIn);
+        return raw;
+    }
+
+    private async Task LogoutAsync(LocalPage page)
+    {
         page.Notify("account");
         await WaitFor("dialog");
         await ClickAsync("button[value=yes]");
         await WaitFor(".login");
         Require(storage.Read<Session>() == null && storage.Read<Snapshot>() == null, "clear account");
-        Require(!(await device.AuthorizeAsync(raw)).SignedIn, "one-time login");
     }
 
     private async Task TestScrollingAsync()

@@ -8,19 +8,19 @@ namespace Destructor.Infrastructure.Access;
 public sealed class SqliteSessionStore(SqliteDatabase database) : ISessionStore
 {
     private const string SelectSessions = """
-        SELECT id, device, created_at, expires_at FROM device_sessions
-        WHERE client_id = $client AND user_id = $owner AND expires_at > $now
+        SELECT id, device, created_at, expires_at, user_id FROM device_sessions
+        WHERE client_id = $client AND expires_at > $now
         """;
 
-    public IssuedSession Issue(ExternalAccount owner, DeviceSession session) => database.InTransaction(true, command =>
+    public IssuedSession Issue(ExternalAccount account, DeviceSession session) => database.InTransaction(true, command =>
     {
         var token = Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(32));
         command.CommandText = """
             DELETE FROM device_sessions WHERE expires_at <= $created;
             INSERT INTO device_sessions (id, token_hash, client_id, user_id, device, created_at, expires_at)
-            VALUES ($id, $hash, $client, $owner, $device, $created, $expires);
+            VALUES ($id, $hash, $client, $account, $device, $created, $expires);
             """;
-        BindOwner(command, owner);
+        BindAccount(command, account);
         command.Parameters.AddWithValue("$id", session.Id.ToString("D"));
         command.Parameters.AddWithValue("$hash", Digest(token));
         command.Parameters.AddWithValue("$device", session.Device.ToString());
@@ -30,7 +30,7 @@ public sealed class SqliteSessionStore(SqliteDatabase database) : ISessionStore
         return new IssuedSession(token, session);
     });
 
-    public DeviceSession? Find(ExternalAccount owner, string accessToken, DateTimeOffset now)
+    public AuthenticatedSession? Find(string clientId, string accessToken, DateTimeOffset now)
     {
         if (accessToken.Length != 64 || !accessToken.All(char.IsAsciiHexDigit))
             return null;
@@ -38,19 +38,21 @@ public sealed class SqliteSessionStore(SqliteDatabase database) : ISessionStore
         return database.InTransaction(false, command =>
         {
             command.CommandText = SelectSessions + " AND token_hash = $hash;";
-            BindOwner(command, owner);
+            command.Parameters.AddWithValue("$client", clientId);
             command.Parameters.AddWithValue("$now", now.UtcTicks);
             command.Parameters.AddWithValue("$hash", Digest(accessToken));
             using var reader = command.ExecuteReader();
-            return reader.Read() ? Read(reader) : null;
+            return reader.Read()
+                ? new AuthenticatedSession(new ExternalAccount(clientId, reader.GetString(4)), Read(reader))
+                : null;
         });
     }
 
-    public IReadOnlyList<DeviceSession> List(ExternalAccount owner, DateTimeOffset now) =>
+    public IReadOnlyList<DeviceSession> List(ExternalAccount account, DateTimeOffset now) =>
         database.InTransaction(false, command =>
         {
-            command.CommandText = SelectSessions + " ORDER BY created_at DESC, id;";
-            BindOwner(command, owner);
+            command.CommandText = SelectSessions + " AND user_id = $account ORDER BY created_at DESC, id;";
+            BindAccount(command, account);
             command.Parameters.AddWithValue("$now", now.UtcTicks);
             using var reader = command.ExecuteReader();
             var results = new List<DeviceSession>();
@@ -59,18 +61,18 @@ public sealed class SqliteSessionStore(SqliteDatabase database) : ISessionStore
             return results;
         });
 
-    public void Revoke(ExternalAccount owner, Guid sessionId) => database.InTransaction(true, command =>
+    public void Revoke(ExternalAccount account, Guid sessionId) => database.InTransaction(true, command =>
     {
-        command.CommandText = "DELETE FROM device_sessions WHERE id = $id AND client_id = $client AND user_id = $owner;";
-        BindOwner(command, owner);
+        command.CommandText = "DELETE FROM device_sessions WHERE id = $id AND client_id = $client AND user_id = $account;";
+        BindAccount(command, account);
         command.Parameters.AddWithValue("$id", sessionId.ToString("D"));
         return command.ExecuteNonQuery();
     });
 
-    private static void BindOwner(SqliteCommand command, ExternalAccount owner)
+    private static void BindAccount(SqliteCommand command, ExternalAccount account)
     {
-        command.Parameters.AddWithValue("$client", owner.ClientId);
-        command.Parameters.AddWithValue("$owner", owner.UserId);
+        command.Parameters.AddWithValue("$client", account.ClientId);
+        command.Parameters.AddWithValue("$account", account.UserId);
     }
 
     private static DeviceSession Read(SqliteDataReader row) => new(

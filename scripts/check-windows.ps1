@@ -7,7 +7,7 @@ if (!(Test-Path -LiteralPath $start) -or !(Test-Path -LiteralPath $smoke)) {
     throw 'Build the solution in Release before starting Windows checks.'
 }
 $env:DESTRUCTOR_TEST_STOP = Join-Path ([System.IO.Path]::GetTempPath()) "destructor-stop-$([guid]::NewGuid())"
-$server = Start-Process -FilePath dotnet.exe -ArgumentList ('"' + $start + '"') -PassThru -WindowStyle Hidden
+$server = Start-Process -FilePath dotnet.exe -ArgumentList ('"' + $start + '" --alternate-accounts') -PassThru -WindowStyle Hidden
 try {
     for ($i = 0; $i -lt 60; $i++) {
         if ($server.HasExited) { throw 'Fixture did not start. Check that port 54176 is free.' }

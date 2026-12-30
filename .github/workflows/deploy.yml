@@ -30,5 +30,5 @@ jobs:
           DEPLOY_HOST_KEY: ${{ vars.DEPLOY_HOST_KEY }}
           DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
           YANDEX_CLIENT_ID: ${{ vars.YANDEX_CLIENT_ID }}
-          YANDEX_OWNER_ID: ${{ secrets.YANDEX_OWNER_ID }}
+          YANDEX_CLIENT_SECRET: ${{ secrets.YANDEX_CLIENT_SECRET }}
         run: bash scripts/send-release.sh activate "$RELEASE"

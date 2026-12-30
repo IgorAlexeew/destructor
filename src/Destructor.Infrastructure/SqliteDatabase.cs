@@ -47,6 +47,12 @@ public sealed class SqliteDatabase(string file)
         }
     }
 
+    public void CheckHealth() => InTransaction(write: false, command =>
+    {
+        command.CommandText = "SELECT revision FROM boards LIMIT 1;";
+        return command.ExecuteScalar();
+    });
+
     public void Initialize()
     {
         var fileName = new SqliteConnectionStringBuilder(connectionString).DataSource;
@@ -112,6 +118,45 @@ public sealed class SqliteDatabase(string file)
         """,
         """
         ALTER TABLE tasks ADD COLUMN icon TEXT NOT NULL DEFAULT 'None';
+        """,
+        """
+        CREATE TABLE boards (
+            id INTEGER PRIMARY KEY,
+            client_id TEXT,
+            user_id TEXT,
+            revision INTEGER NOT NULL CHECK (revision >= 0),
+            UNIQUE (client_id, user_id),
+            CHECK ((id = 0 AND client_id IS NULL AND user_id IS NULL)
+                OR (id > 0 AND client_id IS NOT NULL AND user_id IS NOT NULL))
+        ) STRICT;
+
+        -- Earlier versions did not store an owner on the board. Preserve it in
+        -- isolation. A new login must never acquire legacy tasks by being first.
+        INSERT INTO boards (id, revision)
+        SELECT 0, revision FROM board WHERE revision > 0 OR EXISTS (SELECT 1 FROM tasks);
+        ALTER TABLE tasks RENAME TO legacy_tasks;
+        CREATE TABLE tasks (
+            id TEXT PRIMARY KEY,
+            board_id INTEGER NOT NULL REFERENCES boards(id),
+            title TEXT NOT NULL,
+            notes TEXT,
+            list TEXT NOT NULL CHECK (list IN ('Required', 'Pile')),
+            position INTEGER CHECK (position <> 0),
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            completed_at TEXT,
+            icon TEXT NOT NULL DEFAULT 'None',
+            CHECK ((position IS NULL) = (completed_at IS NOT NULL)),
+            UNIQUE (board_id, list, position)
+        ) STRICT;
+        INSERT INTO tasks (id, board_id, title, notes, list, position, created_at, updated_at, completed_at, icon)
+        SELECT id, 0, title, notes, list, position, created_at, updated_at, completed_at, icon FROM legacy_tasks;
+        DROP TABLE legacy_tasks;
+        DROP TABLE board;
+        CREATE INDEX completed_order ON tasks (board_id, completed_at DESC, id DESC)
+            WHERE completed_at IS NOT NULL;
+        DELETE FROM device_sessions;
+        CREATE INDEX sessions_by_account ON device_sessions (client_id, user_id, expires_at);
         """
     ];
 }

@@ -26,7 +26,7 @@ internal static class OpenApiDescription
                 document.Info.Title = "Destructor";
                 document.Info.Version = "v1";
                 document.Servers = [new OpenApiServer { Url = "/" }];
-                document.Info.Description = "Один личный список на нескольких устройствах. " +
+                document.Info.Description = "У каждого аккаунта Яндекса свои задачи, порядок, история и версия списков. " +
                     "Перед изменением прочитайте список и передайте его ETag в If-Match. Позиции начинаются с 1.";
                 document.Components ??= new OpenApiComponents();
                 document.Components.SecuritySchemes ??= new Dictionary<string, IOpenApiSecurityScheme>();
@@ -62,7 +62,7 @@ internal static class OpenApiDescription
                     {
                         Name = "If-None-Match",
                         In = ParameterLocation.Header,
-                        Description = "ETag сохранённого ответа для того же адреса и параметров.",
+                        Description = "ETag сохранённого ответа для того же аккаунта, адреса и параметров.",
                         Schema = new OpenApiSchema { Type = JsonSchemaType.String }
                     });
                 }
@@ -103,7 +103,7 @@ internal static class OpenApiDescription
                     success.Headers ??= new Dictionary<string, IOpenApiHeader>();
                     success.Headers["ETag"] = new OpenApiHeader
                     {
-                        Description = "Общая версия списков после операции.",
+                        Description = "Версия списков текущего аккаунта после операции.",
                         Schema = new OpenApiSchema { Type = JsonSchemaType.String }
                     };
                 }

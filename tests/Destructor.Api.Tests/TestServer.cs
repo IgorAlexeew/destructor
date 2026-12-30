@@ -15,6 +15,7 @@ internal sealed class TestServer : WebApplicationFactory<Program>
 {
     private readonly DirectoryInfo directory = Directory.CreateTempSubdirectory("destructor-api-");
     public const string ClientId = "testclient01";
+    public const string ClientSecret = "example-test+secret/%=&";
     public const string UserId = "100001";
     public string DatabasePath => Path.Combine(directory.FullName, "test.db");
 
@@ -23,17 +24,17 @@ internal sealed class TestServer : WebApplicationFactory<Program>
         builder.UseEnvironment("Production");
         builder.UseSetting("DatabasePath", DatabasePath);
         builder.UseSetting("Yandex:ClientId", ClientId);
-        builder.UseSetting("Yandex:OwnerId", UserId);
+        builder.UseSetting("Yandex:ClientSecret", ClientSecret);
         builder.UseSetting("Yandex:RedirectUri", "https://tasks.example.org/api/v1/auth/yandex/callback");
         builder.UseSetting("Logging:LogLevel:Default", "Warning");
     }
 
-    public HttpClient Device(bool android = false)
+    public HttpClient Device(bool android = false, string userId = UserId)
     {
         var client = CreateClient();
         var sessions = Services.GetRequiredService<ISessionStore>();
         var now = DateTimeOffset.UtcNow;
-        var session = sessions.Issue(new ExternalAccount(ClientId, UserId), new DeviceSession(
+        var session = sessions.Issue(new ExternalAccount(ClientId, userId), new DeviceSession(
             Guid.NewGuid(), android ? ClientDevice.Android : ClientDevice.Windows, now, now.AddHours(1)));
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", session.AccessToken);
         return client;

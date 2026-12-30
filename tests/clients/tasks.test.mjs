@@ -115,3 +115,34 @@ test('a revision from another device expires undo and prevents overwriting that 
   assert.equal(store.undo,null);
   await assert.rejects(store.apply(undo.command,undo.revision,true),{status:412});
 });
+
+test('a late write or cache error cannot change the new account even with matching revisions', async () => {
+  for (const delay of ['write','cache']) {
+    let release, started;
+    const barrier = new Promise(resolve => { release = resolve; });
+    const waiting = new Promise(resolve => { started = resolve; });
+    const store = new Workspace(async op => {
+      if (op === 'cache') {
+        started();
+        await barrier;
+        throw new Error('disk');
+      }
+      if (delay === 'write') {
+        started();
+        await barrier;
+      }
+      return { status:201, data:{ item:record(), revision:1 } };
+    });
+    store.load({ ...emptyBoard(), revision:0 });
+    const pending = store.apply({ action:'create', title:'Первая', to:'main', art:'none' },0);
+    await waiting;
+    const second = { ...emptyBoard(), revision:0 };
+    store.load(second);
+    release();
+    assert.equal(await pending,false);
+    assert.equal(store.board,second);
+    assert.equal(store.undo,null);
+    assert.equal(store.cacheFailed,false);
+    assert.equal(store.uncertain,false);
+  }
+});

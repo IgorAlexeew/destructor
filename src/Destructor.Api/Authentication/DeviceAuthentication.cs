@@ -22,13 +22,14 @@ internal sealed class DeviceAuthentication(
             || header.Parameter is null)
             return Task.FromResult(AuthenticateResult.NoResult());
 
-        var session = sessions.Authenticate(header.Parameter);
-        if (session is null)
+        var login = sessions.Authenticate(header.Parameter);
+        if (login is null)
             return Task.FromResult(AuthenticateResult.Fail("Сессия отсутствует или истекла."));
 
+        Context.Features.Set(login);
         var identity = new ClaimsIdentity([
-            new Claim(ClaimTypes.NameIdentifier, session.Id.ToString("D")),
-            new Claim(ClaimTypes.Name, session.Device.ToString())
+            new Claim(ClaimTypes.NameIdentifier, login.Account.UserId),
+            new Claim(ClaimTypes.Sid, login.Session.Id.ToString("D"))
         ], SchemeName);
         var ticket = new AuthenticationTicket(new ClaimsPrincipal(identity), SchemeName);
         return Task.FromResult(AuthenticateResult.Success(ticket));

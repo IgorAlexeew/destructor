@@ -21,7 +21,7 @@ const errorText = error => {
   if (error.status === 412 || error.status === 404) return 'Список изменился на другом устройстве. Проверь новое положение задачи.';
   if (error.status === 422 || error.status === 400) return 'Проверь название, заметку и положение задачи.';
   if (error.status === 429) return 'Слишком много попыток. Попробуй через минуту.';
-  if (error.status === 403) return 'У этого аккаунта нет доступа к списку.';
+  if (error.status === 403) return 'Яндекс подтвердил вход для другого приложения. Повтори вход в Destructor.';
   return 'Не удалось связаться с сервером.';
 };
 function syncShell() {
@@ -67,7 +67,10 @@ function edit(id, list = dev.list) {
   if (!id) root.querySelector('.title').focus({preventScroll:true});
 }
 function expired() {
+  modal()?.close('cancel');
+  cancelDrag();
   stopAllCompletions();
+  clearUndo();
   workspace.load(null);
   dev.signedIn = false;
   dev.signingIn = false;
@@ -194,7 +197,9 @@ async function ask(title,detail,action) {
   try { return await answer; } finally { syncShell(); }
 }
 async function account() {
-  if (!dev.signedIn) return;
+  if (!dev.signedIn || writing || modal()) return;
+  cancelDrag();
+  stopAllCompletions();
   if (await ask('Выйти из аккаунта?', 'На этом устройстве исчезнут сохранённые задачи. На сервере они останутся.', 'Выйти')) {
     try { await call('logout');expired(); }
     catch { notice('Не удалось завершить сессию на сервере. Повтори при подключении.'); }

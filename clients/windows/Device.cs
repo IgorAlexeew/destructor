@@ -48,7 +48,7 @@ internal sealed class Device(DeviceStorage storage, ApiConnection api, Action<Ur
             {
                 var error = e switch
                 {
-                    HttpRequestException { StatusCode: HttpStatusCode.Forbidden } => "У этого аккаунта нет доступа.",
+                    HttpRequestException { StatusCode: HttpStatusCode.Forbidden } => "Яндекс подтвердил вход для другого приложения. Повтори вход в Destructor.",
                     HttpRequestException { StatusCode: HttpStatusCode.TooManyRequests } => "Повтори вход через минуту.",
                     InvalidDataException => "Вход отменён или время ожидания истекло.",
                     _ => "Не удалось войти. Проверь подключение и повтори вход."

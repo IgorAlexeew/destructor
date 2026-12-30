@@ -12,7 +12,8 @@ internal static class TaskEndpoints
         var tasks = app.MapGroup(BaseRoute).WithTags("Задачи").RequireAuthorization();
         tasks.AddEndpointFilter(async (context, next) =>
         {
-            context.HttpContext.Response.Headers.CacheControl = "private, no-cache";
+            context.HttpContext.Response.Headers.CacheControl = "private, no-store";
+            context.HttpContext.Response.Headers.Vary = "Authorization";
             return await next(context);
         });
         tasks.ProducesProblem(400).ProducesProblem(401).ProducesProblem(503);

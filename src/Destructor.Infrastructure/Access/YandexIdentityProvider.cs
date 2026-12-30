@@ -7,8 +7,16 @@ using Destructor.Application.Access;
 
 namespace Destructor.Infrastructure.Access;
 
-public sealed class YandexIdentityProvider(HttpClient http, ExternalAccount owner) : IIdentityProvider
+public sealed class YandexCredentials(string clientId, string clientSecret)
 {
+    public string ClientId { get; } = clientId;
+    internal string ClientSecret { get; } = clientSecret;
+}
+
+public sealed class YandexIdentityProvider(HttpClient http, YandexCredentials credentials) : IIdentityProvider
+{
+    public string ClientId => credentials.ClientId;
+
     public async Task<ExternalAccount> IdentifyAsync(string code, string verifier, CancellationToken cancellationToken)
     {
         try
@@ -17,7 +25,8 @@ public sealed class YandexIdentityProvider(HttpClient http, ExternalAccount owne
             {
                 ["grant_type"] = "authorization_code",
                 ["code"] = code,
-                ["client_id"] = owner.ClientId,
+                ["client_id"] = credentials.ClientId,
+                ["client_secret"] = credentials.ClientSecret,
                 ["code_verifier"] = verifier
             });
             using var response = await http.PostAsync("https://oauth.yandex.ru/token", form, cancellationToken);
@@ -31,7 +40,8 @@ public sealed class YandexIdentityProvider(HttpClient http, ExternalAccount owne
             using var info = await http.SendAsync(request, cancellationToken);
             CheckStatus(info);
             var profile = await info.Content.ReadFromJsonAsync<ProfileResponse>(cancellationToken);
-            if (string.IsNullOrWhiteSpace(profile?.Id) || string.IsNullOrWhiteSpace(profile.ClientId))
+            if (profile?.Id is not { Length: >= 1 and <= 32 } || !profile.Id.All(char.IsAsciiDigit)
+                || string.IsNullOrWhiteSpace(profile.ClientId))
                 throw new IdentityRejectedException();
 
             return new ExternalAccount(profile.ClientId, profile.Id);

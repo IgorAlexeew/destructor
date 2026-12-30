@@ -22,6 +22,7 @@ WINDOWS = "destructor-windows-x64.zip"
 ANDROID = "destructor-android.apk"
 PACKAGES = (BUNDLE, WINDOWS, ANDROID)
 RELEASE_ID = re.compile(r"[0-9a-f]{40}-[1-9][0-9]{0,19}-[1-9][0-9]{0,5}")
+CONFIG = "appsettings.Production.json"
 MAX_UPLOAD = 250 * 1024 * 1024
 
 
@@ -107,19 +108,22 @@ def settings(release, stream):
     payload = stream.read(2049)
     if len(payload) > 2048:
         raise ValueError("Deployment settings exceed the size limit")
-    values = json.loads(payload)
-    if not isinstance(values, dict):
-        raise ValueError("Missing deployment settings")
-    client = values.get("clientId")
-    owner = values.get("ownerId")
+    try:
+        values = json.loads(payload)
+    except ValueError:
+        raise ValueError("Invalid deployment settings") from None
+    if not isinstance(values, dict) or set(values) != {"clientId", "clientSecret"}:
+        raise ValueError("Expected Yandex client ID and client secret")
+    client = values["clientId"]
+    secret = values["clientSecret"]
     if not isinstance(client, str) or not re.fullmatch(r"[a-zA-Z0-9]{8,128}", client):
         raise ValueError("Invalid Yandex client ID")
-    if not isinstance(owner, str) or not re.fullmatch(r"[0-9]{1,32}", owner):
-        raise ValueError("Invalid Yandex owner ID")
+    if not isinstance(secret, str) or not re.fullmatch(r"[!-~]{1,512}", secret):
+        raise ValueError("Invalid Yandex client secret")
     return {
         "Yandex": {
             "ClientId": client,
-            "OwnerId": owner,
+            "ClientSecret": secret,
             "RedirectUri": "https://destructor.lucerna-studio.ru/api/v1/auth/yandex/callback",
         },
         "Deployment": {"Release": release},
@@ -166,7 +170,9 @@ def activate(base, release, config):
     staging = Path(tempfile.mkdtemp(prefix=release + ".", dir=base / "releases"))
     try:
         unpack(archive, staging)
-        (staging / "appsettings.Production.json").write_text(json.dumps(config), encoding="utf-8")
+        # Production settings come from the activation request, never from a package.
+        with (staging / CONFIG).open("x", encoding="utf-8") as settings_file:
+            json.dump(config, settings_file)
         staging.chmod(0o750)
         point_to(base, staging)
     except Exception:
@@ -187,6 +193,10 @@ def activate(base, release, config):
             current.unlink()
         shutil.rmtree(staging)
         raise
+
+    if previous:
+        # Keep the old credentials only while automatic rollback is possible.
+        (previous / CONFIG).unlink(missing_ok=True)
 
 
 def receive(command, stream, base=BASE):

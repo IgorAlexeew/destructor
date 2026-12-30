@@ -20,14 +20,15 @@ export class Workspace {
     this.uncertain = false;
   }
   async store(board) {
+    const epoch = this.epoch;
     if (this.undo && this.undo.revision !== board.revision) this.undo = null;
     this.board = board;
     this.offline = false;
     this.uncertain = false;
     try {
       await this.call('cache', board);
-      this.cacheFailed = false;
-    } catch { this.cacheFailed = true; }
+      if (epoch === this.epoch) this.cacheFailed = false;
+    } catch { if (epoch === this.epoch) this.cacheFailed = true; }
   }
   async refresh() {
     const current = this.board;
@@ -41,7 +42,7 @@ export class Workspace {
         this.board = updated;
         this.uncertain = false;
       }
-      return changed;
+      return changed && epoch === this.epoch;
     } catch (error) {
       if (current !== this.board || this.epoch !== epoch) return false;
       if (!error.status || error.status >= 500) this.offline = true;
@@ -61,7 +62,7 @@ export class Workspace {
       const reverse = !undoing && inverse(before, command, id);
       this.undo = reverse ? { command: reverse, revision: next.revision, id } : null;
       await this.store(next);
-      return true;
+      return epoch === this.epoch;
     } catch (error) {
       if (epoch !== this.epoch) return false;
       if (!error.status || error.status >= 500 || [404,412].includes(error.status)) {

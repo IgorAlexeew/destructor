@@ -1,6 +1,7 @@
 using Destructor.Application;
 using Destructor.Application.Access;
 using Destructor.Domain;
+using Destructor.Infrastructure;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
@@ -9,15 +10,15 @@ namespace Destructor.Fixture;
 
 // Local UI tests run the real HTTP endpoints against disposable SQLite.
 // Only the identity provider is replaced. No production service references this assembly.
-internal sealed class LocalApi : WebApplicationFactory<Program>
+internal sealed class LocalApi(bool alternateAccounts) : WebApplicationFactory<Program>
 {
     private readonly DirectoryInfo root = Directory.CreateTempSubdirectory("destructor-fixture-");
-    private static readonly ExternalAccount TestOwner = new("testclient01", "100001");
+    private static readonly ExternalAccount TestAccount = new("testclient01", "100001");
 
     public static async Task Main(string[] args)
     {
         Directory.SetCurrentDirectory(AppContext.BaseDirectory);
-        await using var api = new LocalApi();
+        await using var api = new LocalApi(args.Contains("--alternate-accounts"));
         api.UseKestrel(54176);
         using var client = api.CreateClient();
         if (!args.Contains("--empty"))
@@ -35,11 +36,11 @@ internal sealed class LocalApi : WebApplicationFactory<Program>
     {
         builder.UseEnvironment("Production");
         builder.UseSetting("DatabasePath", Path.Combine(root.FullName, "test.db"));
-        builder.UseSetting("Yandex:ClientId", TestOwner.ClientId);
-        builder.UseSetting("Yandex:OwnerId", TestOwner.UserId);
+        builder.UseSetting("Yandex:ClientId", TestAccount.ClientId);
+        builder.UseSetting("Yandex:ClientSecret", "fixture-only");
         builder.UseSetting("Yandex:RedirectUri", "https://tasks.example.org/api/v1/auth/yandex/callback");
         builder.UseSetting("Logging:LogLevel:Default", "Warning");
-        builder.ConfigureServices(services => services.AddSingleton<IIdentityProvider, TestIdentity>());
+        builder.ConfigureServices(services => services.AddSingleton<IIdentityProvider>(new TestIdentity(alternateAccounts)));
     }
 
     protected override void Dispose(bool disposing)
@@ -51,7 +52,8 @@ internal sealed class LocalApi : WebApplicationFactory<Program>
 
     private void Seed(int more)
     {
-        var tasks = Services.GetRequiredService<TaskService>();
+        var store = new SqliteTaskStore(Services.GetRequiredService<SqliteDatabase>(), TestAccount);
+        var tasks = new TaskService(store, TimeProvider.System);
         long version = 0;
         void Add(string name, TaskIcon icon, string? note = null, TaskList list = TaskList.Required)
         {
@@ -71,9 +73,17 @@ internal sealed class LocalApi : WebApplicationFactory<Program>
             Add($"Поездка на север. День {i + 1}", TaskIcon.Pine);
     }
 
-    private sealed class TestIdentity : IIdentityProvider
+    private sealed class TestIdentity(bool alternate) : IIdentityProvider
     {
-        public Task<ExternalAccount> IdentifyAsync(string code, string verifier, CancellationToken cancellationToken) =>
-            code == "00+test/Code=" ? Task.FromResult(TestOwner) : throw new IdentityRejectedException();
+        private int logins;
+        public string ClientId => TestAccount.ClientId;
+
+        public Task<ExternalAccount> IdentifyAsync(string code, string verifier, CancellationToken cancellationToken)
+        {
+            if (code != "00+test/Code=")
+                throw new IdentityRejectedException();
+            var second = alternate && Interlocked.Increment(ref logins) % 2 == 0;
+            return Task.FromResult(second ? TestAccount with { UserId = "100002" } : TestAccount);
+        }
     }
 }

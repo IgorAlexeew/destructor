@@ -33,6 +33,26 @@ final class Device {
         TaskWidget.render(app, null, false, false);
     }
 
+    // The launcher and the activity must ignore snapshots left by another login,
+    // even if the process stopped in the middle of clearing local data.
+    private JSONObject readCache(String name, JSONObject account) {
+        try {
+            JSONObject saved = vault.read(name);
+            if (saved == null) return null;
+            if (account.getJSONObject("session").getString("id").equals(saved.optString("sessionId")))
+                return saved.getJSONObject("data");
+        } catch (Exception damaged) {
+            // Reload incomplete or unreadable data from the API.
+        }
+        vault.delete(name);
+        return null;
+    }
+
+    private void saveCache(String name, JSONObject account, JSONObject data) throws Exception {
+        String sessionId = account.getJSONObject("session").getString("id");
+        vault.save(name, new JSONObject().put("sessionId", sessionId).put("data", data));
+    }
+
     private JSONObject session() throws Exception {
         JSONObject session = vault.read("session");
         if (session == null) return null;
@@ -56,13 +76,7 @@ final class Device {
             }
         }
         state.put("signedIn", session != null);
-        if (session != null) {
-            try {
-                state.put("cache", vault.read("board"));
-            } catch (Exception damaged) {
-                vault.delete("board");
-            }
-        }
+        if (session != null) state.put("cache", readCache("board", session));
         return state;
     }
 
@@ -85,11 +99,12 @@ final class Device {
                 preferences.edit().putString("backdrop", key).apply();
                 return null;
             case "cache":
-                if (session() == null) throw new IllegalStateException();
-                JSONObject latest = readPreview();
+                JSONObject active = session();
+                if (active == null) throw new IllegalStateException();
+                JSONObject latest = readCache("preview", active);
                 if (latest != null && latest.getLong("revision") > value.getLong("revision")) return null;
-                vault.save("board", value);
-                savePreview(WidgetPreview.fromBoard(value));
+                saveCache("board", active, value);
+                savePreview(active, WidgetPreview.fromBoard(value));
                 return null;
             case "tasks":
                 JSONObject account = session();
@@ -102,25 +117,17 @@ final class Device {
         }
     }
 
-    private JSONObject readPreview() {
-        try { return vault.read("preview"); }
-        catch (Exception damaged) {
-            vault.delete("preview");
-            return null;
-        }
-    }
-
-    private void savePreview(JSONObject preview) throws Exception {
-        JSONObject previous = readPreview();
+    private void savePreview(JSONObject account, JSONObject preview) throws Exception {
+        JSONObject previous = readCache("preview", account);
         if (previous != null && previous.getLong("revision") > preview.getLong("revision")) return;
-        vault.save("preview", preview);
+        saveCache("preview", account, preview);
         TaskWidget.render(app, preview, true, false);
     }
 
     void showCachedWidget(boolean offline) {
         try {
             JSONObject account = session();
-            TaskWidget.render(app, account != null ? readPreview() : null, account != null, offline);
+            TaskWidget.render(app, account != null ? readCache("preview", account) : null, account != null, offline);
         } catch (Exception unavailable) {
             TaskWidget.render(app, null, false, true);
         }
@@ -135,7 +142,7 @@ final class Device {
             }
             Api.Result response = Api.top(account);
             if (response.status == 401) clear();
-            else if (response.status == 200) savePreview(WidgetPreview.fromResponse(response.data));
+            else if (response.status == 200) savePreview(account, WidgetPreview.fromResponse(response.data));
             else showCachedWidget(true);
         } catch (Exception offline) {
             showCachedWidget(true);
@@ -153,7 +160,7 @@ final class Device {
             }
             if (changed.status == 404 || changed.status == 412) return R.string.stale;
             if (changed.status != 200) return R.string.retry;
-            try { recordCompletion(id, revision, changed.data.getLong("revision")); }
+            try { recordCompletion(account, id, revision, changed.data.getLong("revision")); }
             catch (Exception localFailure) {
                 // The server already accepted this action. Never prompt for a second completion.
                 vault.delete("board");
@@ -165,8 +172,8 @@ final class Device {
         }
     }
 
-    private void recordCompletion(String id, long before, long revision) throws Exception {
-        JSONObject board = vault.read("board");
+    private void recordCompletion(JSONObject account, String id, long before, long revision) throws Exception {
+        JSONObject board = readCache("board", account);
         if (board != null && board.getLong("revision") == before && revision == before + 1) {
             JSONArray active = board.getJSONArray("main");
             for (int i = 0; i < active.length(); i++) {
@@ -175,13 +182,13 @@ final class Device {
                 JSONArray history = new JSONArray().put(active.remove(i));
                 for (int j = 0; j < previous.length(); j++) history.put(previous.get(j));
                 board.put("history", history).put("revision", revision).put("updated", System.currentTimeMillis());
-                vault.save("board", board);
-                savePreview(WidgetPreview.fromBoard(board));
+                saveCache("board", account, board);
+                savePreview(account, WidgetPreview.fromBoard(board));
                 return;
             }
         }
-        JSONObject preview = readPreview();
+        JSONObject preview = readCache("preview", account);
         if (preview != null && preview.getLong("revision") == before)
-            savePreview(WidgetPreview.afterCompletion(preview, id, revision));
+            savePreview(account, WidgetPreview.afterCompletion(preview, id, revision));
     }
 }

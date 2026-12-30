@@ -123,6 +123,63 @@ public sealed class TaskApiTests
     }
 
     [Fact]
+    public async Task EqualRevisionsOnDifferentAccountsKeepOrderingHistoryAndCountersIndependent()
+    {
+        using var server = new TestServer();
+        using var first = server.Device();
+        using var second = server.Device(android: true, userId: "100002");
+        await Task.WhenAll(
+            first.Change(HttpMethod.Post, "", 0, new { title = "A" }),
+            second.Change(HttpMethod.Post, "", 0, new { title = "B" }));
+        var top = await first.Change(HttpMethod.Post, "", 1, new { title = "A1", position = 1 });
+        var next = await second.Change(HttpMethod.Post, "", 1, new { title = "B2" });
+        Assert.Equal(["A1", "A"], (await first.ReadPage()).Items.Select(i => i.Title));
+        Assert.Equal(["B", "B2"], (await second.ReadPage()).Items.Select(i => i.Title));
+        await first.Change(HttpMethod.Put, $"/{top.Item.Id}/placement", 2, new { list = "pile" });
+        await second.Change(HttpMethod.Post, $"/{next.Item.Id}/complete", 2);
+        Assert.Equal(new ListCounts(1, 1, 0), (await first.ReadPage()).Counts);
+        Assert.Equal(new ListCounts(1, 0, 1), (await second.ReadPage()).Counts);
+        Assert.Empty((await first.ReadPage("?view=completed")).Items);
+        Assert.Empty((await second.ReadPage("?view=pile")).Items);
+        Assert.Equal(top.Item.Id, Assert.Single((await first.ReadPage("?view=pile")).Items).Id);
+        Assert.Equal(next.Item.Id, Assert.Single((await second.ReadPage("?view=completed")).Items).Id);
+
+        await first.Change(HttpMethod.Post, "", 3, new { title = "A2" });
+        second.DefaultRequestHeaders.IfNoneMatch.Add(new EntityTagHeaderValue("\"3\""));
+        using var unchanged = await second.GetAsync(TasksUrl);
+        Assert.Equal(HttpStatusCode.NotModified, unchanged.StatusCode);
+        Assert.True(unchanged.Headers.CacheControl!.NoStore && unchanged.Headers.CacheControl.Private);
+        Assert.Contains("Authorization", unchanged.Headers.Vary);
+    }
+
+    [Fact]
+    public async Task ATaskInAnotherAccountIsMissingForEveryOperation()
+    {
+        using var server = new TestServer();
+        using var first = server.Device();
+        using var second = server.Device(userId: "100002");
+        var original = await first.Change(HttpMethod.Post, "", 0, new { title = "Частная задача" });
+        var own = await second.Change(HttpMethod.Post, "", 0, new { title = "Свой список" });
+        var path = $"/{original.Item.Id}";
+        using var read = await second.GetAsync(TasksUrl + path);
+        await read.AssertProblem(404, "task_not_found");
+        async Task Missing(HttpMethod method, string action, object? body = null)
+        {
+            using var response = await second.SendChange(method, path + action, 1, body);
+            await response.AssertProblem(404, "task_not_found");
+        }
+        await Missing(HttpMethod.Put, "", new { title = "Правка", list = "required", icon = "none" });
+        await Missing(HttpMethod.Put, "/text", new { title = "Правка" });
+        await Missing(HttpMethod.Put, "/placement", new { list = "pile" });
+        await Missing(HttpMethod.Post, "/complete");
+        await Missing(HttpMethod.Post, "/reopen");
+        await Missing(HttpMethod.Delete, "");
+        Assert.Equal(original.Item, Assert.Single((await first.ReadPage()).Items));
+        Assert.Equal(own.Item, Assert.Single((await second.ReadPage()).Items));
+        Assert.Equal(1, (await second.ReadPage()).Revision);
+    }
+
+    [Fact]
     public async Task OnlyOneOfTwoDevicesCanCommitTheSameRevision()
     {
         using var server = new TestServer();

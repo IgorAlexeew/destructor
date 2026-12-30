@@ -2,7 +2,7 @@
   "openapi": "3.1.1",
   "info": {
     "title": "Destructor",
-    "description": "Один личный список на нескольких устройствах. Перед изменением прочитайте список и передайте его ETag в If-Match. Позиции начинаются с 1.",
+    "description": "У каждого аккаунта Яндекса свои задачи, порядок, история и версия списков. Перед изменением прочитайте список и передайте его ETag в If-Match. Позиции начинаются с 1.",
     "version": "v1"
   },
   "servers": [
@@ -108,7 +108,7 @@
         "tags": [
           "Вход и устройства"
         ],
-        "summary": "Подтвердить Яндекс ID владельца и открыть сессию устройства",
+        "summary": "Подтвердить Яндекс ID и открыть сессию этого аккаунта",
         "operationId": "SignInWithYandex",
         "requestBody": {
           "content": {
@@ -190,7 +190,7 @@
         "tags": [
           "Вход и устройства"
         ],
-        "summary": "Получить активные сессии и идентификатор текущего устройства",
+        "summary": "Получить активные сессии своего аккаунта и ID текущей сессии",
         "operationId": "ListSessions",
         "responses": {
           "401": {
@@ -221,7 +221,7 @@
         "tags": [
           "Вход и устройства"
         ],
-        "summary": "Закрыть сессию на выбранном устройстве",
+        "summary": "Закрыть свою сессию на выбранном устройстве",
         "operationId": "RevokeSession",
         "parameters": [
           {
@@ -296,7 +296,7 @@
           {
             "name": "If-None-Match",
             "in": "header",
-            "description": "ETag сохранённого ответа для того же адреса и параметров.",
+            "description": "ETag сохранённого ответа для того же аккаунта, адреса и параметров.",
             "schema": {
               "type": "string"
             }
@@ -337,7 +337,7 @@
             "description": "OK",
             "headers": {
               "ETag": {
-                "description": "Общая версия списков после операции.",
+                "description": "Версия списков текущего аккаунта после операции.",
                 "schema": {
                   "type": "string"
                 }
@@ -355,7 +355,7 @@
             "description": "Not Modified",
             "headers": {
               "ETag": {
-                "description": "Общая версия списков после операции.",
+                "description": "Версия списков текущего аккаунта после операции.",
                 "schema": {
                   "type": "string"
                 }
@@ -456,7 +456,7 @@
             "description": "Created",
             "headers": {
               "ETag": {
-                "description": "Общая версия списков после операции.",
+                "description": "Версия списков текущего аккаунта после операции.",
                 "schema": {
                   "type": "string"
                 }
@@ -493,7 +493,7 @@
           {
             "name": "If-None-Match",
             "in": "header",
-            "description": "ETag сохранённого ответа для того же адреса и параметров.",
+            "description": "ETag сохранённого ответа для того же аккаунта, адреса и параметров.",
             "schema": {
               "type": "string"
             }
@@ -534,7 +534,7 @@
             "description": "OK",
             "headers": {
               "ETag": {
-                "description": "Общая версия списков после операции.",
+                "description": "Версия списков текущего аккаунта после операции.",
                 "schema": {
                   "type": "string"
                 }
@@ -552,7 +552,7 @@
             "description": "Not Modified",
             "headers": {
               "ETag": {
-                "description": "Общая версия списков после операции.",
+                "description": "Версия списков текущего аккаунта после операции.",
                 "schema": {
                   "type": "string"
                 }
@@ -682,7 +682,7 @@
             "description": "OK",
             "headers": {
               "ETag": {
-                "description": "Общая версия списков после операции.",
+                "description": "Версия списков текущего аккаунта после операции.",
                 "schema": {
                   "type": "string"
                 }
@@ -799,7 +799,7 @@
             "description": "No Content",
             "headers": {
               "ETag": {
-                "description": "Общая версия списков после операции.",
+                "description": "Версия списков текущего аккаунта после операции.",
                 "schema": {
                   "type": "string"
                 }
@@ -921,7 +921,7 @@
             "description": "OK",
             "headers": {
               "ETag": {
-                "description": "Общая версия списков после операции.",
+                "description": "Версия списков текущего аккаунта после операции.",
                 "schema": {
                   "type": "string"
                 }
@@ -1050,7 +1050,7 @@
             "description": "OK",
             "headers": {
               "ETag": {
-                "description": "Общая версия списков после операции.",
+                "description": "Версия списков текущего аккаунта после операции.",
                 "schema": {
                   "type": "string"
                 }
@@ -1169,7 +1169,7 @@
             "description": "OK",
             "headers": {
               "ETag": {
-                "description": "Общая версия списков после операции.",
+                "description": "Версия списков текущего аккаунта после операции.",
                 "schema": {
                   "type": "string"
                 }
@@ -1297,7 +1297,7 @@
             "description": "OK",
             "headers": {
               "ETag": {
-                "description": "Общая версия списков после операции.",
+                "description": "Версия списков текущего аккаунта после операции.",
                 "schema": {
                   "type": "string"
                 }

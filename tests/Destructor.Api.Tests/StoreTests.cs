@@ -1,4 +1,5 @@
 using Destructor.Application;
+using Destructor.Application.Access;
 using Destructor.Domain;
 using Destructor.Infrastructure;
 using Microsoft.Data.Sqlite;
@@ -10,14 +11,17 @@ public sealed class StoreTests : IDisposable
     private readonly DirectoryInfo directory = Directory.CreateTempSubdirectory("destructor-storage-");
     private string DatabasePath => Path.Combine(directory.FullName, "tasks.db");
 
-    private SqliteTaskStore OpenStore()
+    private static readonly ExternalAccount Account = new("testclient01", "100001");
+    private SqliteTaskStore OpenStore() => OpenStore(Account);
+
+    private SqliteTaskStore OpenStore(ExternalAccount account)
     {
         var database = new SqliteDatabase(DatabasePath);
         database.Initialize();
-        return new SqliteTaskStore(database);
+        return new SqliteTaskStore(database, account);
     }
 
-    private void Execute(string sql)
+    private object? Execute(string sql)
     {
         using var connection = new SqliteConnection(new SqliteConnectionStringBuilder
         {
@@ -27,19 +31,58 @@ public sealed class StoreTests : IDisposable
         connection.Open();
         using var command = connection.CreateCommand();
         command.CommandText = sql;
-        command.ExecuteNonQuery();
+        return command.ExecuteScalar();
     }
 
-    [Fact]
-    public void UpgradeAddsIconsWithoutChangingTasksOrBoardRevision()
+    [Theory]
+    [InlineData(2, "None")]
+    [InlineData(3, "Camera")]
+    public void UpgradePreservesLegacyDataInIsolationAndExpiresOldSessions(int version, string expectedIcon)
     {
+        Execute("""
+            CREATE TABLE board (id INTEGER PRIMARY KEY, revision INTEGER NOT NULL);
+            INSERT INTO board VALUES (1, 7);
+            CREATE TABLE tasks (id TEXT PRIMARY KEY, title TEXT, notes TEXT, list TEXT, position INTEGER,
+                created_at TEXT, updated_at TEXT, completed_at TEXT, UNIQUE (list, position));
+            CREATE INDEX completed_order ON tasks (completed_at DESC, id DESC) WHERE completed_at IS NOT NULL;
+            INSERT INTO tasks VALUES ('a', 'Фото', 'Отпуск', 'Required', 1, 't1', 't2', NULL);
+            INSERT INTO tasks VALUES ('b', 'Книга', NULL, 'Pile', NULL, 't1', 't2', 't2');
+            CREATE TABLE device_sessions (id TEXT PRIMARY KEY, client_id TEXT, user_id TEXT, expires_at INTEGER);
+            INSERT INTO device_sessions VALUES ('session', 'testclient01', '100001', 999999);
+            PRAGMA user_version = 2;
+            """);
+        if (version == 3)
+            Execute("ALTER TABLE tasks ADD COLUMN icon TEXT NOT NULL DEFAULT 'None'; UPDATE tasks SET icon = 'Camera'; PRAGMA user_version = 3;");
+
         var service = new TaskService(OpenStore(), TimeProvider.System);
-        var task = service.Create(0, "Прежняя задача", "Текст", TaskList.Required, 1);
-        Execute("ALTER TABLE tasks DROP COLUMN icon; PRAGMA user_version = 2;");
-        var upgraded = new TaskService(OpenStore(), TimeProvider.System);
-        Assert.Equal(task, upgraded.Get(task.Item.Id));
-        var saved = upgraded.Update(1, task.Item.Id, "Фото", null, TaskIcon.Camera, TaskList.Pile, null);
-        Assert.Equal(saved, new TaskService(OpenStore(), TimeProvider.System).Get(task.Item.Id));
+        var page = service.Browse(new TaskQuery());
+        Assert.Empty(page.Items);
+        Assert.Equal(0, page.Completed);
+        Assert.Equal(0, page.Revision);
+        service.Create(0, "Новая задача", null, TaskList.Required, 1);
+        Assert.Equal(0L, Execute("SELECT COUNT(*) FROM device_sessions;"));
+        Assert.Equal(7L, Execute("SELECT revision FROM boards WHERE id = 0 AND user_id IS NULL AND client_id IS NULL;"));
+        Assert.Equal(expectedIcon, Execute("SELECT icon FROM tasks WHERE board_id = 0 AND title = 'Фото' AND notes = 'Отпуск' AND position = 1;"));
+        Assert.Equal("t2", Execute("SELECT completed_at FROM tasks WHERE board_id = 0 AND id = 'b' AND list = 'Pile';"));
+        Assert.Equal("Новая задача", Assert.Single(OpenStore().ReadPage(new TaskQuery()).Items).Text.Title);
+        Assert.Null(Execute("PRAGMA foreign_key_check;"));
+    }
+
+    [Theory]
+    [InlineData("testclient01", "100002")]
+    [InlineData("testclient02", "100001")]
+    public void StorageScopesReadsAndWritesToBothAccountIdentifiers(string clientId, string userId)
+    {
+        var first = new TaskService(OpenStore(), TimeProvider.System);
+        var secondStore = OpenStore(new ExternalAccount(clientId, userId));
+        var second = new TaskService(secondStore, TimeProvider.System);
+        var a = first.Create(0, "A", null, TaskList.Required, 1);
+        var b = second.Create(0, "B", null, TaskList.Required, 1);
+        Assert.Null(secondStore.ReadSnapshot(a.Item.Id).Item);
+        Assert.Throws<InvalidOperationException>(() => secondStore.Commit(1, a.Item, null));
+        Assert.Throws<InvalidOperationException>(() => secondStore.Commit(1, a.Item, a.Item.Complete(DateTimeOffset.UtcNow)));
+        Assert.Equal(a, first.Get(a.Item.Id));
+        Assert.Equal(b, second.Get(b.Item.Id));
     }
 
     [Fact]
