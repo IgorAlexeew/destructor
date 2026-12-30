@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Destructor</string>
+    <string name="widget">Главное</string>
+    <string name="widget_description">Первые три задачи из «Главного». Нажми на значок, чтобы завершить задачу.</string>
+    <string name="new_task">Добавить задачу</string>
+    <string name="open_list">Открыть главное</string>
+    <string name="all_done">Всё главное сделано</string>
+    <string name="open_app">Открыть Destructor</string>
+    <string name="sign_in">Войти через Яндекс</string>
+    <string name="complete">Завершить «%1$s»</string>
+    <string name="offline">Нет сети</string>
+    <string name="stale">Порядок изменился. Проверь задачу в приложении.</string>
+    <string name="retry">Не удалось подтвердить завершение. Открой приложение, чтобы обновить список.</string>
+    <string name="login_failed">Не удалось войти. Проверь подключение и повтори вход.</string>
+    <string name="denied">У этого аккаунта нет доступа.</string>
+    <string name="login_cancelled">Вход отменён или время ожидания истекло.</string>
+    <string name="expired">Сессия истекла. Войди снова.</string>
+    <string name="unavailable">Не удалось открыть хранилище на устройстве.</string>
+    <!-- Only the launcher picker uses the example labels. Actual views receive data from TaskWidget. -->
+    <string name="preview_count">05</string>
+    <string name="preview_first">Согласовать смету</string>
+    <string name="preview_second">Забрать заказ</string>
+    <string name="preview_third">Оплатить интернет</string>
+</resources>

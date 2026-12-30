@@ -1,0 +1,45 @@
+/* The same two paths drive picker, completion and history. No extra colored parts. */
+.seal{--inked:#ff904e;--edge:#dadeD9;--ground:var(--bg);width:46px;height:46px;flex:none;border-radius:10px;position:relative;touch-action:manipulation}
+.seal .bowl{display:block;width:28px;height:28px;overflow:visible;stroke:none;fill:none;transform:scale(var(--press,1));pointer-events:none}
+.seal .outline{fill:var(--edge);stroke:none}
+.seal .solid{fill:var(--inked);opacity:0}
+.seal .color{fill:var(--inked)}
+.seal .shine,.seal .foam{fill:#fff0c8}
+.seal .rim{fill:#ffc386}
+.seal .tip{fill:none;stroke:#ffe8b6;stroke-width:.7}
+.seal .glint{stroke:#fff1c6;stroke-width:.9;fill:none}
+.seal .badge{opacity:var(--show,0);fill:var(--inked);stroke:var(--ground);stroke-width:2.5}
+.seal .tick{fill:none;stroke-width:3.1;stroke-dasharray:1;stroke-dashoffset:var(--draw,1)}
+.no-tick .seal .badge{display:none}
+.history .seal,.seal.finished{--draw:0;--show:1}
+:is(.history .seal,.seal.finished) .outline{opacity:0}
+:is(.history .seal,.seal.finished) .solid{opacity:1}
+.hero .seal{--edge:#21312b;--ground:#eff0e7;--inked:#ea692c;position:absolute;inset:49px 3.5% 2% auto;width:36%;height:auto;z-index:1}
+.hero .seal .bowl{width:78%;height:auto;max-height:100%;transform:rotate(var(--tilt,-4deg)) scale(var(--press,1))}
+.hero .seal[data-symbol=plain] .bowl{width:65%}
+.hero .vignette{width:65%;height:100%;max-height:100%;aspect-ratio:auto}
+.disc-back{background:#d2dacf;opacity:.72}
+.hero .disc-back{width:34%;bottom:32%;right:10%}
+.vignette .topo{opacity:.34}
+.vignette .emblem.big{transform:rotate(-4deg);filter:none}
+.emblem{stroke:none;color:inherit}
+.filling .disc-back{opacity:var(--settle,1);transform:translateY(calc((1 - var(--settle,1))*18%))}
+.hero:has([data-symbol=plain]) .disc-back{display:none}
+.row .seal{margin-left:-8px}
+.row{min-height:53px;gap:9px}
+.history .copy-part{flex:1}
+.filling .task-name,.filling .clip{text-decoration:line-through;text-decoration-thickness:1.25px;text-decoration-color:color-mix(in srgb,transparent,currentColor var(--strike,0%));color:color-mix(in srgb,var(--fg),#9caaa3 var(--strike,0%))}
+.hero.filling .task-name,.tile.filling .clip{color:color-mix(in srgb,var(--ink),#65766f var(--strike,0%));text-decoration-thickness:1.5px}
+@media(hover:hover){
+  .row .seal:hover{background:#ffb18814}
+  .row .seal:hover .outline{fill:var(--paper)}
+  .seal:hover .bowl{scale:1.055}
+}
+@container(max-width:365px){
+  .row{gap:6px}
+  .hero .task-text{max-width:60%;gap:8px}
+  .row .seal .bowl{width:27px;height:27px}
+}
+@container(max-width:300px){
+  .row{gap:3px}
+}

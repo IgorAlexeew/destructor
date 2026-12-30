@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="coal">#181e1e</color>
+    <color name="paper">#f0f0e7</color>
+    <color name="warm">#ff955b</color>
+    <style name="DestructorTheme" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/coal</item>
+        <item name="android:statusBarColor">@color/coal</item>
+        <item name="android:navigationBarColor">@color/coal</item>
+        <item name="android:colorAccent">@color/warm</item>
+        <item name="android:fontFamily">sans</item>
+        <item name="android:windowNoTitle">true</item>
+    </style>
+</resources>

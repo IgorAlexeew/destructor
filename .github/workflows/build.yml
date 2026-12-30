@@ -1,0 +1,103 @@
+name: Build and verify
+on:
+  pull_request:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    name: Windows · WebView2 smoke test
+    runs-on: windows-2025
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 10.0.x
+          cache: false
+      - name: Ensure the WebView2 runtime is installed on the test runner
+        shell: pwsh
+        run: |
+          if (!(Test-Path "${env:ProgramFiles(x86)}\Microsoft\EdgeWebView\Application\*\msedgewebview2.exe")) {
+            $setup = Join-Path $env:RUNNER_TEMP 'MicrosoftEdgeWebview2Setup.exe'
+            Invoke-WebRequest 'https://go.microsoft.com/fwlink/p/?LinkId=2124703' -OutFile $setup
+            $signature = Get-AuthenticodeSignature -FilePath $setup
+            if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Subject -notmatch 'CN=Microsoft Corporation,') {
+              throw 'Invalid WebView2 installer signature'
+            }
+            $installer = Start-Process -FilePath $setup -ArgumentList '/silent', '/install' -WindowStyle Hidden -PassThru -Wait
+            if ($installer.ExitCode) { throw 'WebView2 installation failed' }
+          }
+      - name: Run the Windows client against disposable SQLite
+        shell: pwsh
+        run: |
+          dotnet restore Destructor.slnx --locked-mode
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          dotnet build Destructor.slnx -c Release --no-restore
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          ./scripts/check-windows.ps1
+
+  release:
+    name: Test and package API, Windows and Android
+    needs: windows
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 10.0.x
+          cache: false
+      - name: Check delivery and shared client logic
+        run: |
+          shellcheck scripts/*.sh deploy/*.sh
+          python3 -m unittest discover -s deploy -p 'test_*.py' -v
+          node --test tests/clients/*.test.mjs
+      - name: Test API and build self-contained applications
+        run: |
+          dotnet restore Destructor.slnx --locked-mode
+          dotnet test Destructor.slnx -c Release --no-restore
+          dotnet publish src/Destructor.Api -c Release -r linux-x64 --self-contained true --no-restore \
+            -p:DebugType=None -p:DebugSymbols=false -o "$RUNNER_TEMP/server"
+          dotnet publish clients/windows -c Release -r win-x64 --self-contained true --no-restore \
+            -p:DebugType=None -p:DebugSymbols=false -o "$RUNNER_TEMP/windows"
+      - name: Build and check the release APK
+        working-directory: clients/android
+        run: |
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          code=$((GITHUB_RUN_NUMBER * 100 + GITHUB_RUN_ATTEMPT))
+          bash gradlew --no-daemon --no-build-cache :app:lintRelease :app:assembleDebug :app:assembleRelease \
+            -PversionCode="$code" -PversionName="0.1.$code"
+      - name: Sign the APK
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          bash scripts/sign-android.sh clients/android/app/build/outputs/apk/release/app-release-unsigned.apk \
+            "$RUNNER_TEMP/destructor-android.apk"
+      - name: Validate the complete release set
+        run: |
+          apk=clients/android/app/build/outputs/apk/release/app-release-unsigned.apk
+          if [[ "$GITHUB_REF" == refs/heads/main && "$GITHUB_EVENT_NAME" != pull_request ]]; then
+            apk="$RUNNER_TEMP/destructor-android.apk"
+          fi
+          python3 scripts/package-release.py "$RUNNER_TEMP/server" "$RUNNER_TEMP/windows" "$apk" "$RUNNER_TEMP/release.tar"
+          python3 scripts/check-release.py "$RUNNER_TEMP/release.tar"
+      - name: Deliver directly to the owner's server
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        env:
+          DEPLOY_HOST: ${{ vars.DEPLOY_HOST }}
+          DEPLOY_HOST_KEY: ${{ vars.DEPLOY_HOST_KEY }}
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+        run: |
+          release="$GITHUB_SHA-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          bash scripts/send-release.sh store "$release" "$RUNNER_TEMP/release.tar"
+          printf 'Release `%s` (Linux x64, Windows x64, Android)\n' "$release" >> "$GITHUB_STEP_SUMMARY"

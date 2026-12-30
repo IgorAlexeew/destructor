@@ -1,0 +1,1 @@
+destructor-publish ALL=(root) NOPASSWD: /usr/bin/systemctl restart destructor.service, /usr/bin/systemctl stop destructor.service

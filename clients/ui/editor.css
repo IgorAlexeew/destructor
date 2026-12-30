@@ -1,0 +1,63 @@
+.route{margin-inline:var(--pad)}
+.sheet{position:relative;display:flex;flex-direction:column;flex:1;min-height:0;overflow:hidden;padding-inline:var(--pad)}
+.editor .edit-main{
+  overflow-y:auto;overscroll-behavior:contain;display:flex;flex-direction:column;flex:1;
+  min-height:0;scrollbar-width:none;overflow-anchor:none;padding:10px 0;
+}
+.editor .edit-fields{display:grid;grid-template-columns:minmax(0,1fr);align-content:start;flex:none;gap:12px;padding:24px 0 30px}
+/* Both fields grow inside one scroller. A fixed height would cut through a line of type. */
+.editor textarea{
+  display:block;min-height:0;width:100%;padding:0 0 1px;border:0;border-radius:3px;outline:none;
+  resize:none;overflow:hidden;overflow-wrap:anywhere;caret-color:var(--ember);background:transparent;
+}
+.editor textarea::placeholder{opacity:1;color:#93a097;font-weight:550}
+.editor textarea.title{position:relative;top:-.075em;font-size:clamp(22px,6.8cqw,28px);line-height:1.32;
+  letter-spacing:-.024em;font-weight:720;color:var(--fg)}
+.editor .title::placeholder{color:#c3ccc5}
+.editor textarea.detail-note{font-size:clamp(14px,4cqw,16px);line-height:1.48;color:#c5d0c8;letter-spacing:0}
+
+.editor .icon-title{flex:none;display:flex;justify-content:space-between;align-items:center;
+  padding:17px 0;gap:12px;border-top:1px solid var(--hair);font-size:12px;font-weight:640}
+.icon-title h3{margin:0;color:#d5dbd5;font-size:13px;font-weight:630;line-height:1.4;letter-spacing:0}
+.icon-title button{color:var(--muted);gap:8px;letter-spacing:0;border-radius:6px;min-height:36px;padding:0 6px}
+.icon-title button[aria-pressed=true]{color:var(--fg);background:#ffffff0b}
+.icon-title .emblem{width:18px;height:18px}
+.android .editor .icon-title button{min-height:44px}
+.palette{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:9px;flex:none;padding:1px 0 8px}
+.palette button{height:clamp(44px,13cqw,52px);background:#262e2c;border-radius:11px;color:#d3dcd4;
+  transition:background .18s,transform .15s}
+.palette .emblem{width:26px;height:26px;stroke-width:2.4}
+.palette button[aria-pressed=true]{color:#1b2926;background:var(--paper)}
+
+.confirm{display:flex;flex:none;gap:9px;padding:13px 0 17px}
+.confirm .minor,.confirm .commit{gap:10px;letter-spacing:0}
+.commit{color:var(--ink);background:var(--paper);border-radius:12px;font-size:15px;font-weight:750;
+  min-height:48px;display:flex;flex:1}
+.confirm .commit svg{width:16px;height:16px;stroke-width:2.2}
+.confirm .commit .ink{font-kerning:normal;translate:0 -.4px}
+.confirm .minor{font-size:14px;color:#cad3cd;border-radius:12px;min-width:29%;font-weight:610;background:#ffffff09}
+@media(hover:hover){
+  .palette button:not([aria-pressed=true]):hover{background:#37423e;transform:translateY(-1px)}
+  .icon-title button:hover{color:var(--fg);background:#ffffff0b}
+  .commit:not(:disabled):hover{background:#fff}
+  .confirm .minor:hover{background:#ffffff15}
+}
+@media(prefers-reduced-motion:no-preference){
+  .arrive .sheet,.arrive .feed{animation:appear .24s cubic-bezier(.15,.7,.25,1)}
+  @keyframes appear{from{transform:translateY(7px);opacity:.35}to{transform:none;opacity:1}}
+}
+@container(max-width:355px){
+  .palette{gap:7px}
+  .palette button{border-radius:9px}
+  .palette .emblem{height:23px;width:23px}
+  .confirm{padding:12px 0}
+  .editor .icon-title{padding:14px 0}
+}
+@container(max-width:333px){
+  .palette{grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+}
+@container(max-width:305px){
+  .editor .icon-title{gap:7px}
+  .icon-title h3{font-size:12px}
+  .icon-title button{font-size:11px;gap:6px;padding:0 4px}
+}

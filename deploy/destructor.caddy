@@ -1,0 +1,8 @@
+destructor.lucerna-studio.ru {
+	encode zstd gzip
+	header {
+		Referrer-Policy no-referrer
+		X-Content-Type-Options nosniff
+	}
+	reverse_proxy 127.0.0.1:5187
+}

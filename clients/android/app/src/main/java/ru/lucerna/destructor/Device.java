@@ -1,0 +1,187 @@
+package ru.lucerna.destructor;
+
+import android.content.Context;
+import android.content.SharedPreferences;
+import android.net.Uri;
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.io.IOException;
+import java.time.Instant;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
+// Activity and widget share this queue. Completing a task, updating the snapshot
+// and ending a session cannot interleave with another local write.
+final class Device {
+    static final ExecutorService IO = Executors.newSingleThreadExecutor();
+    private final Context app;
+    private final Vault vault;
+    private final SharedPreferences preferences;
+
+    Device(Context context) {
+        app = context.getApplicationContext();
+        vault = new Vault(app);
+        preferences = app.getSharedPreferences("destructor", Context.MODE_PRIVATE);
+    }
+
+    private void clear() {
+        vault.delete("session");
+        vault.delete("login");
+        vault.delete("board");
+        vault.delete("preview");
+        TaskWidget.render(app, null, false, false);
+    }
+
+    private JSONObject session() throws Exception {
+        JSONObject session = vault.read("session");
+        if (session == null) return null;
+        String expires = session.getJSONObject("session").getString("expiresAt");
+        if (Instant.parse(expires).isAfter(Instant.now())) return session;
+        clear();
+        return null;
+    }
+
+    JSONObject init(Uri callback, JSONObject route) throws Exception {
+        JSONObject state = new JSONObject().put("backdrop", preferences.getString("backdrop", "fjord"));
+        if (route != null) state.put("route", route);
+        JSONObject session = session();
+        if (session == null && callback != null) {
+            try {
+                int error = Login.finish(vault, callback);
+                if (error != 0) state.put("error", app.getString(error));
+                session = session();
+            } catch (Exception error) {
+                state.put("error", app.getString(R.string.login_failed));
+            }
+        }
+        state.put("signedIn", session != null);
+        if (session != null) {
+            try {
+                state.put("cache", vault.read("board"));
+            } catch (Exception damaged) {
+                vault.delete("board");
+            }
+        }
+        return state;
+    }
+
+    Object dispatch(String operation, JSONObject value) throws Exception {
+        switch (operation) {
+            case "login":
+                if (session() != null) throw new IllegalStateException();
+                return Login.start(vault);
+            case "logout":
+                JSONObject current = session();
+                if (current != null) {
+                    Api.Result result = Api.revoke(current);
+                    if (result.status != 204 && result.status != 401) throw new IOException();
+                }
+                clear();
+                return null;
+            case "background":
+                String key = value.getString("name");
+                if (!key.matches("fjord|taiga|aurora|graphite")) throw new IllegalArgumentException();
+                preferences.edit().putString("backdrop", key).apply();
+                return null;
+            case "cache":
+                if (session() == null) throw new IllegalStateException();
+                JSONObject latest = readPreview();
+                if (latest != null && latest.getLong("revision") > value.getLong("revision")) return null;
+                vault.save("board", value);
+                savePreview(WidgetPreview.fromBoard(value));
+                return null;
+            case "tasks":
+                JSONObject account = session();
+                if (account == null) return new JSONObject().put("status", 401);
+                Api.Result response = Api.tasks(account, value);
+                if (response.status == 401) clear();
+                return response.json();
+            default:
+                throw new IllegalArgumentException();
+        }
+    }
+
+    private JSONObject readPreview() {
+        try { return vault.read("preview"); }
+        catch (Exception damaged) {
+            vault.delete("preview");
+            return null;
+        }
+    }
+
+    private void savePreview(JSONObject preview) throws Exception {
+        JSONObject previous = readPreview();
+        if (previous != null && previous.getLong("revision") > preview.getLong("revision")) return;
+        vault.save("preview", preview);
+        TaskWidget.render(app, preview, true, false);
+    }
+
+    void showCachedWidget(boolean offline) {
+        try {
+            JSONObject account = session();
+            TaskWidget.render(app, account != null ? readPreview() : null, account != null, offline);
+        } catch (Exception unavailable) {
+            TaskWidget.render(app, null, false, true);
+        }
+    }
+
+    void refreshWidget() {
+        try {
+            JSONObject account = session();
+            if (account == null) {
+                TaskWidget.render(app, null, false, false);
+                return;
+            }
+            Api.Result response = Api.top(account);
+            if (response.status == 401) clear();
+            else if (response.status == 200) savePreview(WidgetPreview.fromResponse(response.data));
+            else showCachedWidget(true);
+        } catch (Exception offline) {
+            showCachedWidget(true);
+        }
+    }
+
+    int complete(String id, long revision) {
+        try {
+            JSONObject account = session();
+            if (account == null) return R.string.expired;
+            Api.Result changed = Api.complete(account, id, revision);
+            if (changed.status == 401) {
+                clear();
+                return R.string.expired;
+            }
+            if (changed.status == 404 || changed.status == 412) return R.string.stale;
+            if (changed.status != 200) return R.string.retry;
+            try { recordCompletion(id, revision, changed.data.getLong("revision")); }
+            catch (Exception localFailure) {
+                // The server already accepted this action. Never prompt for a second completion.
+                vault.delete("board");
+            }
+            return 0;
+        } catch (Exception offline) {
+            showCachedWidget(true);
+            return R.string.retry;
+        }
+    }
+
+    private void recordCompletion(String id, long before, long revision) throws Exception {
+        JSONObject board = vault.read("board");
+        if (board != null && board.getLong("revision") == before && revision == before + 1) {
+            JSONArray active = board.getJSONArray("main");
+            for (int i = 0; i < active.length(); i++) {
+                if (!id.equals(active.getJSONObject(i).getString("id"))) continue;
+                JSONArray previous = board.getJSONArray("history");
+                JSONArray history = new JSONArray().put(active.remove(i));
+                for (int j = 0; j < previous.length(); j++) history.put(previous.get(j));
+                board.put("history", history).put("revision", revision).put("updated", System.currentTimeMillis());
+                vault.save("board", board);
+                savePreview(WidgetPreview.fromBoard(board));
+                return;
+            }
+        }
+        JSONObject preview = readPreview();
+        if (preview != null && preview.getLong("revision") == before)
+            savePreview(WidgetPreview.afterCompletion(preview, id, revision));
+    }
+}

@@ -1,0 +1,262 @@
+.feed{position:relative;display:flex;flex:1;min-height:0;flex-direction:column;overflow:auto;overscroll-behavior:contain}
+.feed.primary{padding:1px var(--pad) 10px}
+.feed>*{flex:none}
+.feed h2,.kicker,.metric{font:750 10.5px/1.25 var(--type);letter-spacing:.13em;text-transform:uppercase}
+.feed h2{display:flex;align-items:center;gap:12px;color:var(--muted);margin:17px 0 6px}
+.feed h2:after{content:"";height:1px;flex:1;background:var(--hair)}
+.kicker{color:#394641;display:flex;align-items:center;gap:9px}
+.kicker b{font:700 12px/1 var(--mono);letter-spacing:-.05em}
+.kicker i{height:12px;width:1px;background:#1a222144;transform:skewX(-23deg)}
+.hero{border-radius:13px;overflow:hidden;isolation:isolate;position:relative;display:flex;flex-direction:column;align-items:flex-start;min-height:195px;padding:16px 18px;margin:0;gap:5px;background:linear-gradient(122deg,#f3f2e9,#e7e8df);color:var(--ink)}
+.print{position:absolute;right:0;bottom:-.5px;width:72%;height:auto;pointer-events:none;z-index:-1;--rock:#202e2b;--snow:#ebebe1;--sun:#ff7640;mask-image:linear-gradient(to right,transparent,#000 38%)}
+.hero .print{width:69%;max-height:174px}
+.hero .handle{position:absolute;right:5px;top:5px;color:#58635f}
+.hero .handle:hover{background:#1b222113}
+.handle{padding:0;width:40px;height:44px;flex:none;cursor:grab;color:#8f9b96;border-radius:8px;touch-action:none}
+.handle svg{width:17px;height:17px}
+.handle:hover{background:#ffffff0b}
+.task-text{min-width:0;flex:1;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;text-align:left;gap:5px;line-height:1.25;align-self:stretch}
+.task-name,.task-note,.clip{display:-webkit-box;overflow-wrap:anywhere;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;max-width:100%;min-width:0}
+.task-name{font-weight:620;font-size:15px;letter-spacing:-.026em}
+.task-note{font-size:13px;color:var(--muted);letter-spacing:-.008em;line-height:1.36}
+.hero .task-text{justify-content:flex-start;gap:8px;max-width:70%;padding:7px 0 4px}
+.hero .handle{z-index:2}
+.hero .task-name{font:760 clamp(23px,7.65cqw,33px)/1.07 var(--type);letter-spacing:-.058em;max-width:100%;text-wrap:balance;-webkit-line-clamp:3}
+.hero .task-note{width:min(152px,47cqw);font-size:13px;color:#46524c;font-weight:540}
+.row{display:flex;align-items:center;gap:11px;min-height:52px;position:relative;padding-block:2px;transition:color .18s}
+.row+.row{border-top:1px solid var(--hair)}
+.row .task-text{padding:9px 0}
+.row .handle{margin-right:-8px}
+.history .task-name{text-decoration:line-through;color:#b5c1bb}
+.footer{display:flex;flex:none;align-items:center;justify-content:space-between;border-top:1px solid var(--hair);padding:3px calc(var(--pad) - 6px);min-height:56px}
+.footer .old{gap:9px;color:#bac4be;border-radius:8px;min-height:40px;padding:0 7px;font:620 13px/1.15 var(--type);letter-spacing:-.018em}
+.footer .old:hover{color:var(--fg);background:#ffffff0a}
+.footer .old svg{width:17px;height:17px}
+.done-flash{animation:land 1.5s ease}
+@keyframes land{0%,30%{box-shadow:0 0 0 2px var(--ember) inset;border-radius:10px}100%{box-shadow:0 0 0 2px transparent inset;border-radius:10px}}
+.blank{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:15px;font-size:17px;font-weight:700;text-align:center;padding:24px;color:#d9dfd9}
+@container(max-width:355px){
+ .mast{min-height:62px;gap:8px}.mast h1{font-size:21px}.mast .actions{gap:1px}
+ .mast .brand svg{height:20px;width:25px}
+ .surface .hero{padding:16px;min-height:184px}.hero .print{width:68%}
+ .hero .task-text{max-width:76%}.hero .task-note{width:119px;font-size:12px}
+ .feed h2{margin-top:15px}.row{gap:7px}.task-name{font-size:14px}
+ .footer .old{font-size:12px;gap:6px}
+}
+@container(max-width:300px){
+ .mast .total{display:none}
+ .footer .old{padding-inline:4px}.network{gap:6px}.network time{font-size:11px}
+}
+
+/* Illustrated tasks. */
+.emblem{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:2.6;--base:transparent;--warm:var(--ember);stroke-linecap:round;stroke-linejoin:round;flex:none}
+.emblem .tone{fill:var(--warm);stroke:none}
+.vignette{position:absolute;right:0;bottom:0;width:50%;aspect-ratio:1.13;isolation:isolate;max-height:86%;pointer-events:none;z-index:-1;overflow:hidden;display:block}
+.vignette .topo{position:absolute;inset:0;width:100%;height:100%;color:#546961;opacity:.46;mask-image:radial-gradient(ellipse at 115% 95%,black 8%,transparent 80%)}
+.disc-back{position:absolute;width:44%;border-radius:50%;aspect-ratio:1;background:#d2dacf;right:11%;bottom:32%}
+.big.emblem{width:55%;height:auto;position:absolute;right:19%;bottom:10%;color:#293632;--base:#ecede4;--warm:#f69259;stroke-width:1.55;transform:rotate(-9deg);filter:drop-shadow(3px 4px 0 #283530)}
+.vignette .big path{vector-effect:none}
+.kicker .brand svg{width:20px;height:17px}
+.row{gap:9px}
+.row .emblem{color:#ccd6cf;margin-right:2px}
+.row .copy-part{display:flex;align-items:center;gap:11px;min-width:0;align-self:stretch;justify-content:flex-start;flex:1}
+.row .words{flex:1;display:flex;flex-direction:column;gap:3px;align-items:flex-start;min-width:0}
+.row .task-note{-webkit-line-clamp:1;font-size:12px}
+.row .task-name{font-size:15px}
+.row .copy-part:hover .task-name{color:#fff}
+.row .handle{margin-right:-5px}
+.footer{min-height:56px;padding:3px calc(var(--pad) - 7px)}
+.footer .actions{margin-right:5px;gap:5px}
+.footer button.add{width:35px;height:35px;margin-right:5px}
+.glass .footer .actions{margin-right:3px}
+.glass .footer .add{margin:0;width:39px;height:39px}
+.pile.feed,.history.feed{padding:0 var(--pad) 8px;gap:0}
+.pile .row{min-height:67px}
+.pile .task-note{font-size:13px}
+.pile .emblem{height:25px;width:25px;stroke-width:2.25}
+.pile h2,.history h2{margin:7px 0 8px;gap:10px}
+.pile .remind{display:flex;align-items:center;gap:10px;justify-content:flex-start;padding:11px 13px;border-radius:10px;background:#ffffff0b;margin:0 0 12px;color:#d4dcd5;text-align:left;min-height:46px}
+.remind b{color:#e0e5df;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:13px;letter-spacing:-.01em}
+.remind>.remind-title{display:inline-flex;font-size:11.5px;font-weight:600;align-items:center;gap:6px;color:#b1beb7}
+.remind>.remind-title svg{width:17px;height:14px}
+.remind>svg{width:16px;height:16px;margin-left:auto}
+.history .copy-part{text-decoration:line-through;color:var(--muted)}
+.history .row{min-height:62px}
+.history .row .icon{color:var(--fg)}
+.history h2{margin:11px 0 8px}
+@container(max-width:365px){
+  .row{gap:6px}.row .copy-part{gap:8px}.row .emblem{width:20px;height:20px;margin:0}
+  .row .task-name{font-size:14px}.row .task-note{font-size:12px}.row .handle{margin-right:-6px}
+}
+@container(max-width:305px){
+  .row{gap:4px}.row .copy-part{gap:6px}.row .task-name{font-size:13px}
+  .row .emblem{width:18px;height:18px}.row .handle{width:36px}
+  .remind b{font-size:12px}.remind>.remind-title{font-size:11px}
+  .footer .actions{gap:2px;margin-right:0}
+}
+/* The highlighted row follows the grip, never the task title. */
+.dragging,.dragging .handle,.dragging .destination{user-select:none;cursor:grabbing!important}
+.handle:focus-visible{outline:2px solid var(--ember);outline-offset:-3px}
+.handle:active{color:var(--ember)}
+[data-id]:has(.handle:active){box-shadow:inset 0 0 0 2px var(--ember);border-radius:11px}
+.phone .handle{width:44px}
+.phone .row .handle{margin-right:-8px}
+@media(hover:hover){
+  .row:has(.handle:hover){background:#ffb1880c;border-radius:9px}
+  .row .handle:hover{color:var(--ember);background:#ffb18815}
+  .hero .handle:hover{color:#673013;background:#ed905847}
+}
+.sorting .feed{overflow-anchor:none;pointer-events:none}
+[data-id].origin{opacity:.34}
+.ghost{position:relative;display:flex;align-items:center;gap:12px;min-height:55px;padding:8px 11px 8px 14px;border-radius:11px;font-weight:740;color:#242c26;background:#ffb188;box-shadow:0 6px 12px -7px #0e13138a,0 1px 0 #ffffff66 inset;pointer-events:none;isolation:isolate}
+.pile .ghost{min-height:67px}
+.ghost>.emblem{--warm:#b94f24;color:#24312b;width:25px;height:25px}
+.ghost .copy-ghost b{font-size:15px;font-weight:760;letter-spacing:-.028em;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;display:block}
+.ghost .description{display:block;color:#644632;font-size:12px;font-weight:570;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ghost .grip{color:#594535;width:19px;height:19px;margin-left:auto}
+.ghost .copy-ghost{min-width:0}
+.ghost .num{font:650 13px var(--mono);color:#583f30;letter-spacing:-.04em}
+.drop-line{position:absolute;left:2px;top:21%;bottom:21%;width:3px;border-radius:6px;background:#d86130}
+.drag-tip{display:flex;align-items:center;justify-content:center;height:56px;font-size:13px;font-weight:640;gap:7px;text-align:center;padding:3px var(--pad);flex:none;color:#ffd2b8;border-top:1px solid var(--hair)}
+.held{display:flex;align-items:center;width:100%;gap:12px;font-size:13px;letter-spacing:-.02em;color:#202b27;background:#ffb188;text-align:left;border-radius:10px;padding:5px 13px}
+.held>span{min-width:0}
+.held b,.held small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.held small{color:#624332;font-size:11.5px}
+.held .emblem{--warm:#b94f24;width:24px;height:24px}
+@container(max-width:355px){
+  .ghost{gap:7px;padding-left:10px}.ghost .copy-ghost b{font-size:14px}.ghost>.emblem{width:21px;height:21px}
+  .held{gap:7px;padding-inline:9px}.held small{font-size:10.8px}
+}
+/* Completed rows withdraw towards their icon. A promoted item enters the fixed lead panel. */
+.retiring .copy-part,.retiring.small .clip{opacity:calc(1 - var(--exit));transform:translateX(calc(-11px * var(--exit)))}
+.retiring .handle{opacity:calc(1 - var(--exit))}
+.retiring .seal{opacity:calc(1 - var(--fold));transform:scale(calc(1 - .41 * var(--fold)))}
+.retiring:is(.hero,.tile) :is(.task-text,.clip,.seal){opacity:calc(1 - var(--exit));transform:translateY(calc(-10px * var(--exit)))}
+.retiring:is(.hero,.tile) .handle{opacity:1}
+.retiring:is(.hero,.tile):last-child{opacity:calc(1 - var(--exit))}
+.feed .rising{opacity:calc(1 - var(--lift));transform:translateY(calc(-14px * var(--lift)))}
+.feed .retiring:not(.hero):not(.tile){border-color:transparent}
+.feed h2:has(+.retiring:last-child){opacity:.42}
+.snack{display:flex;align-items:center;justify-content:center;border-radius:24px;min-height:44px;color:#eef3ec;background:#1a2928fa;box-shadow:0 6px 21px -5px #06151885;gap:12px;padding:0 4px 0 15px;position:absolute;margin:0;font-size:12px;max-width:calc(100% - 24px);z-index:5;white-space:nowrap;animation:notify .23s ease-out}
+.snack>span{min-width:0;white-space:normal;line-height:1.32;text-box:normal;text-align:center;text-wrap:balance}
+.snack button{flex:none;color:#ffb589;margin:0;padding:0 10px;gap:6px;min-height:44px;border-radius:22px;font-size:13px;font-weight:720}
+.snack button:hover{background:#ffbb830d}
+.snack button svg{width:16px;height:16px;stroke-width:2}
+.footer .snack{position:static;background:none;box-shadow:none;padding:0;gap:5px;margin:0 auto;min-width:0;flex-shrink:1}
+.footer .snack button{padding:0 7px}
+.footer:has(.snack) .old{flex:none;width:36px;padding:0}
+.footer:has(.snack) .actions{margin-left:9px}
+@container(max-width:300px){.footer:has(.snack) .actions{margin-left:2px}}
+.android .space>.snack{left:50%;translate:-50% 0;width:max-content}
+
+/* Keep undo in the header, clear of the list at every scroll position. */
+.android .space>.snack{top:5px;max-width:calc(100% - 112px)}
+.space:has(>.snack) .mobile-head button{width:44px;padding:0}
+.space:has(>.snack) .mobile-head .ink,.footer:has(.snack) .old .ink{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+@keyframes notify{from{transform:translateY(5px);opacity:0}}
+@container(max-width:385px){
+  .footer .snack>span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+}
+@container(max-width:324px){
+  .android .space>.snack>span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  .android .space>.snack{padding-inline:6px}
+}
+@container(max-width:300px){.footer .snack button{padding-inline:3px}.footer:has(.snack) .old{width:30px}}
+/* The left and right sides of a card share two rows. The grip belongs to
+   the kicker. The completion control sits opposite the entire task copy. */
+.scene .surface .hero{
+  --inset:18px;--lead-top:14px;--rail:20px;
+  --lead-height:184px;min-height:var(--first-height,var(--lead-height));height:var(--first-height,auto);padding:var(--lead-top) var(--inset) 18px;
+  display:grid;grid-template-columns:minmax(0,1fr) min(33%,118px);grid-template-rows:var(--rail) 1fr;
+  grid-template-areas:"kicker kicker" "copy mark";align-items:center;gap:16px 14px;
+}
+.hero .kicker{grid-area:kicker;gap:10px;height:var(--rail);align-items:center}
+.hero .kicker i{height:13px}
+.hero .handle{right:calc(var(--axis) - var(--grip)/2);top:calc(var(--lead-top) + (var(--rail) - var(--grip))/2);width:var(--grip);height:var(--grip)}
+.hero .task-text,.android .hero .task-text{grid-area:copy;position:relative;top:-2px;justify-self:stretch;max-width:none;min-height:0;margin:0;padding:0;gap:9px;justify-content:center;text-align:left}
+.hero .task-name,.android .hero .task-name{font-size:clamp(20px,7.4cqw,30px);letter-spacing:-.029em;line-height:1.16;font-weight:745}
+.hero .task-note,.android .hero .task-note{font-size:13px;width:auto;line-height:1.42;letter-spacing:0}
+.hero .vignette{width:45%;bottom:0}
+.hero .vignette .topo{opacity:.26;mask-image:radial-gradient(ellipse at 108% 90%,#000 9%,transparent 70%)}
+.hero .disc-back{width:46%;right:13%;bottom:31%}
+.hero .seal,.android .hero .seal{
+  position:relative;grid-area:mark;place-self:stretch;inset:auto;width:auto;height:auto;min-height:52px;min-width:0;
+}
+.hero .seal .bowl{position:absolute;inset:0;margin:auto;max-height:100%;width:92%;height:auto;max-width:112px}
+.hero .seal[data-symbol=plain] .bowl{width:74%}
+.android .surface .hero{--lead-height:170px;--inset:17px;padding-bottom:16px}
+.android .hero .task-name{font-size:clamp(20px,7.25cqw,27px)}
+.android .hero .task-text{top:-1px}
+.feed:has(.ghost) .hero .task-name{flex:none;-webkit-line-clamp:2}
+.feed:has(.ghost) .hero .task-text{align-self:center;max-height:100%;overflow:hidden}
+@container(max-width:355px){
+  .scene .surface .hero{--inset:16px;gap:15px 11px}
+  .hero .task-note,.android .hero .task-note{font-size:12.5px}
+  .android .feed.primary .row{min-height:56px}
+  .android .feed.primary h2{margin-block:18px 7px}
+}
+@container(max-width:305px){
+  .scene .surface .hero{--inset:14px;grid-template-columns:minmax(0,1fr) 30%;column-gap:9px}
+  .hero .task-name,.android .hero .task-name{font-size:19.5px;letter-spacing:-.02em}
+  .hero .task-note,.android .hero .task-note{font-size:12px}
+}
+/* Row centres are shared with the grip, including on rows that wrap. */
+.feed .row,.android .feed .row{position:relative;align-items:center;gap:var(--word-gap);min-height:58px;padding:6px 0;border:none}
+.feed .row .handle,.android .feed .row .handle{height:var(--grip);width:var(--grip);margin-right:calc(var(--axis) - var(--grip)/2)}
+.feed .row .seal{width:44px;height:44px;margin-left:calc(var(--axis) - 22px)}
+.feed .row .copy-part{display:flex;align-items:center;align-self:stretch;min-height:44px;padding:5px 0;text-align:left;min-width:0;flex:1}
+.feed .row .words{gap:5px}
+.feed .row .task-name,.android .feed .row .task-name{font-size:15px;line-height:1.32;font-weight:620;letter-spacing:var(--tracking);text-align:left}
+.feed .row .task-note,.android .feed .row .task-note{font-size:13px;letter-spacing:0;line-height:1.4;text-align:left}
+.row .words,.history .row .task-name{position:relative;top:-.08em}
+.history .row .task-name{text-decoration:line-through}
+.desktop .row+.row:before{--row-start:calc(2 * var(--axis) + var(--word-gap));content:"";position:absolute;top:-.5px;height:1px;left:var(--row-start);right:var(--row-start);background:#ffffff17}
+.desktop .row.retiring:before,.desktop .row.retiring+.row:before{opacity:0}
+.feed h2,.android .feed h2{color:var(--muted);gap:16px;margin:21px 0 8px;line-height:1.4}
+.feed h2:after{opacity:.85}
+.pile.feed .row,.android .pile.feed .row{min-height:70px}
+.pile .remind,.android .pile .remind{min-height:50px;gap:14px;margin-bottom:12px;padding:12px 14px}
+.remind .remind-title{gap:8px;font-size:12px}
+.remind b{letter-spacing:0;line-height:1.45;position:relative;top:-.075em}
+.feed.history h2{margin-top:4px}
+.footer{min-height:62px;padding:6px calc(var(--pad) - 6px)}
+.footer .old{gap:10px;padding:0 6px;letter-spacing:0;min-height:44px}
+.footer .old svg{width:18px;height:18px}
+.footer .actions{gap:6px;margin-right:0}
+.footer .actions .icon{width:36px;height:36px}
+.footer .actions .add{margin-right:6px}
+@container(max-width:365px){
+  .space{--word-gap:8px}
+  .feed .row .task-name,.android .feed .row .task-name{font-size:14.5px}
+  .pile .remind,.android .pile .remind{padding-inline:12px;gap:10px}
+  .remind .remind-title{font-size:11.5px}
+  .footer .actions{gap:4px}
+}
+@container(max-width:305px){
+  .space{--word-gap:6px}
+  .feed .row .task-name,.android .feed .row .task-name{font-size:14px}
+  .feed .row .task-note,.android .feed .row .task-note{font-size:12px}
+  .footer .actions{gap:2px}.footer .actions .icon{width:32px;height:32px}
+  .footer .actions .add{margin-right:2px}
+  .scene .network{gap:8px;font-size:11px}
+  .network time{font-size:10.5px;gap:3px}
+  .remind .remind-title{gap:6px;font-size:11px}
+  .pile .remind,.android .pile .remind{gap:8px}
+}
+/* The placeholder keeps the same rhythm and grip axis as the row being moved. */
+.ghost:not(.lead){padding:8px calc(var(--axis) - 9.5px) 8px 14px;min-height:58px;line-height:1.32}
+.pile .ghost:not(.lead){min-height:70px}
+.ghost:not(.lead) .copy-ghost,.held>span{display:grid;gap:4px;line-height:1.3}
+.ghost.lead .grip{position:absolute;height:20px;top:var(--lead-top);right:calc(var(--axis) - 9.5px)}
+.ghost.lead .disc-back{background:#ff743b}
+.ghost.lead .task-note{color:#644632}
+.ghost.lead .num{font:740 12px/1.35 var(--type);letter-spacing:.03em}
+.ghost.lead .kicker{color:#594535}
+.ghost.lead .seal{color:var(--ink)}
+.ghost.lead .task-text{line-height:1.2}
+.desktop .drag-tip{height:62px}
+.desktop .ghost+.row:before{display:none}
+.android .drag-tip{padding-inline:var(--pad)}
+.held{letter-spacing:0;text-shadow:none}
+.held>span{gap:2px}
+@container(max-width:355px){.android .primary .ghost:not(.lead){min-height:56px}}

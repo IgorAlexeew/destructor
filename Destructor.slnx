@@ -1,0 +1,17 @@
+<Solution>
+  <Folder Name="/clients/">
+    <Project Path="clients/windows/Destructor.Windows.csproj" />
+  </Folder>
+  <Folder Name="/src/">
+    <Project Path="src/Destructor.Domain/Destructor.Domain.csproj" />
+    <Project Path="src/Destructor.Application/Destructor.Application.csproj" />
+    <Project Path="src/Destructor.Infrastructure/Destructor.Infrastructure.csproj" />
+    <Project Path="src/Destructor.Api/Destructor.Api.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Destructor.Fixture/Destructor.Fixture.csproj" />
+    <Project Path="tests/Destructor.Windows.Smoke/Destructor.Windows.Smoke.csproj" />
+    <Project Path="tests/Destructor.Core.Tests/Destructor.Core.Tests.csproj" />
+    <Project Path="tests/Destructor.Api.Tests/Destructor.Api.Tests.csproj" />
+  </Folder>
+</Solution>

@@ -1,0 +1,34 @@
+name: Activate a server build
+on:
+  workflow_dispatch:
+    inputs:
+      release:
+        description: Verified server release ID from the build summary
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: destructor-production
+  cancel-in-progress: false
+
+jobs:
+  activate:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Activate a stored release and verify its health
+        env:
+          RELEASE: ${{ inputs.release }}
+          DEPLOY_HOST: ${{ vars.DEPLOY_HOST }}
+          DEPLOY_HOST_KEY: ${{ vars.DEPLOY_HOST_KEY }}
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          YANDEX_CLIENT_ID: ${{ vars.YANDEX_CLIENT_ID }}
+          YANDEX_OWNER_ID: ${{ secrets.YANDEX_OWNER_ID }}
+        run: bash scripts/send-release.sh activate "$RELEASE"

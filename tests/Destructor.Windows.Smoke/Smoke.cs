@@ -1,0 +1,208 @@
+using System.Net;
+using System.Text;
+using System.Text.Json;
+using System.Web;
+using Destructor.Windows;
+using Microsoft.Web.WebView2.Core;
+using Microsoft.Web.WebView2.WinForms;
+
+namespace Destructor.Windows.Smoke;
+
+internal sealed class Smoke : Form
+{
+    private static readonly Uri Api = new("http://127.0.0.1:54176/api/v1/");
+    private readonly DirectoryInfo folder = Directory.CreateTempSubdirectory("destructor-smoke-");
+    private readonly WebView2 browser = new() { Dock = DockStyle.Fill };
+    private readonly string? output;
+    private readonly DeviceStorage storage;
+    private Uri? target;
+    private Device NewDevice() => new(storage, new ApiConnection(Api), url => target = url);
+    private CoreWebView2 Web => browser.CoreWebView2;
+    protected override bool ShowWithoutActivation => true;
+
+    private Smoke(string? output)
+    {
+        this.output = output;
+        storage = new DeviceStorage(folder.FullName);
+        if (output != null) Directory.CreateDirectory(output);
+        ShowInTaskbar = false;
+        FormBorderStyle = FormBorderStyle.None;
+        StartPosition = FormStartPosition.Manual;
+        Location = new Point(-16000, -16000);
+        ClientSize = new Size(414 * DeviceDpi / 96, 684 * DeviceDpi / 96);
+        Controls.Add(browser);
+        Shown += async (_, _) =>
+        {
+            try
+            {
+                TestEdge();
+                await TestHostAsync().WaitAsync(TimeSpan.FromSeconds(55));
+                Console.WriteLine("WebView2, login, storage, CRUD, undo, logout and activation checks passed.");
+            }
+            catch (Exception e) { Console.Error.WriteLine(e); Environment.ExitCode = 1; }
+            finally { Close(); }
+        };
+    }
+
+    [STAThread]
+    public static void Main(string[] args)
+    {
+        // Chromium normally suspends animation frames for off-screen windows.
+        Environment.SetEnvironmentVariable("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS",
+            "--disable-backgrounding-occluded-windows --disable-renderer-backgrounding --disable-features=CalculateNativeWinOcclusion");
+        Application.SetHighDpiMode(HighDpiMode.PerMonitorV2);
+        Application.EnableVisualStyles();
+        using var smoke = new Smoke(args.FirstOrDefault());
+        Application.Run(smoke);
+        smoke.browser.Dispose();
+        for (var i = 0; i < 40 && smoke.folder.Exists; i++)
+        {
+            try { smoke.folder.Delete(true); break; }
+            catch (IOException) { Thread.Sleep(125); }
+            catch (UnauthorizedAccessException) { Thread.Sleep(125); }
+        }
+    }
+
+    private static void Require(bool condition, string step)
+    {
+        if (!condition) throw new InvalidOperationException(step);
+    }
+
+    private static void TestEdge()
+    {
+        var work = new Rectangle(-1920, 0, 1920, 1040);
+        Require(EdgeTrigger.Contains(work, new Point(-3, 520), 1), "edge");
+        Require(!EdgeTrigger.Contains(work, new Point(-3, 60), 1), "corner");
+        var edge = new EdgeTrigger();
+        Require(!edge.ShouldShow(true, 1) && edge.ShouldShow(true, 261), "dwell");
+        edge.Opened(true);
+        Require(!edge.ShouldHide(false, true, 5000) && !edge.ShouldHide(false, false, 5001)
+            && edge.ShouldHide(false, false, 5651), "pin");
+        Require(!edge.ShouldShow(true, 6000) && !edge.ShouldShow(true, 7000), "rearm");
+        Require(!Activation.Valid(SignIn.Callback + "?a=1\n"), "activation");
+        Require(!ApiConnection.Allowed("GET", "tasks/../auth/sessions"), "routes");
+    }
+
+    private async Task TestHostAsync()
+    {
+        using var device = NewDevice();
+        var page = new LocalPage(browser, device, () => { });
+        await page.StartAsync();
+        await page.Ready;
+        await WaitFor(".login");
+        await TakeScreenshotAsync("login");
+        page.Notify("notice", "Сессия истекла. Войди снова.");
+        await WaitFor(".welcome-copy [role=status]");
+        Require(await Web.ExecuteScriptAsync("""
+            document.querySelector('#notice').hidden &&
+            document.querySelector('.welcome-copy p').textContent.includes('истекла') &&
+            document.querySelector('.welcome-copy p').getBoundingClientRect().bottom <
+            document.querySelector('.login').getBoundingClientRect().top
+            """) == "true", "login message must stay above the button");
+        await ClickAsync(".login");
+        for (var i = 0; i < 30 && target == null; i++) await Task.Delay(50);
+        var url = target ?? throw new InvalidOperationException("login");
+        using var http = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false });
+        using var redirect = await http.GetAsync(url);
+        var state = HttpUtility.ParseQueryString(url.Query)["state"];
+        Require(redirect.StatusCode == HttpStatusCode.Found &&
+            redirect.Headers.Location?.Host == "oauth.yandex.ru", "start");
+        using var callback = await http.GetAsync(new Uri(Api, $"auth/yandex/callback?state={state}&code=00%2Btest%2FCode%3D"));
+        var raw = callback.Headers.Location!.OriginalString;
+        Require(!(await device.AuthorizeAsync(raw.Replace(state!, "wrong"))).SignedIn, "state");
+        var signedIn = await device.AuthorizeAsync(raw);
+        Require(signedIn.SignedIn, signedIn.Error ?? "exchange");
+        Require(storage.Read<PendingLogin>() == null, "consumed");
+        page.Notify("signedIn", signedIn);
+        await WaitFor(".hero");
+        await TakeScreenshotAsync("main");
+        await TestScrollingAsync();
+        await ClickAsync("[data-list=pile]");
+        await WaitFor(".feed.pile .row");
+        await ClickAsync(".row .copy-part");
+        await WaitFor(".editor .title");
+        await TakeScreenshotAsync("edit");
+        await ClickAsync("[data-do=cancel]");
+        await ClickAsync("[data-list=main]");
+        await ClickAsync("[data-do=new]");
+        await WaitFor(".title");
+        await Web.ExecuteScriptAsync("const title=document.querySelector('.title');" +
+            "title.value='Проверить синхронизацию';title.dispatchEvent(new Event('input',{bubbles:true}))");
+        await ClickAsync("[data-art=coffee]");
+        await ClickAsync(".commit");
+        await WaitFor(".snack");
+        var latest = storage.Read<Snapshot>()!.Board.GetProperty("main").EnumerateArray().Last();
+        Require(latest.GetProperty("art").GetString() == "coffee", "write icon");
+        Require(latest.GetProperty("title").GetString() == "Проверить синхронизацию", "write title");
+        await ClickAsync("[data-do=undo]");
+        await WaitFor(".surface:not([inert]) .footer:not(:has(.snack))");
+        await ClickAsync(".hero .seal");
+        await WaitFor(".snack");
+        await ClickAsync("[data-do=undo]");
+        await WaitFor(".surface:not([inert]) .footer:not(:has(.snack))");
+        using (var reopened = NewDevice())
+        {
+            var state2 = (InitialState)(await reopened.DispatchAsync("init", default))!;
+            Require(state2.SignedIn && state2.Cache.HasValue, "persist");
+            var bytes = File.ReadAllBytes(Path.Combine(folder.FullName, "Snapshot.dat"));
+            Require(!Encoding.UTF8.GetString(bytes).Contains("title"), "protected snapshot");
+        }
+        page.Notify("account");
+        await WaitFor("dialog");
+        await ClickAsync("button[value=yes]");
+        await WaitFor(".login");
+        Require(storage.Read<Session>() == null && storage.Read<Snapshot>() == null, "clear account");
+        Require(!(await device.AuthorizeAsync(raw)).SignedIn, "one-time login");
+    }
+
+    private async Task TestScrollingAsync()
+    {
+        var normal = ClientSize;
+        try
+        {
+            ClientSize = new Size(normal.Width, 526 * DeviceDpi / 96);
+            await WaitFor(".feed.anchored .tail.more");
+            Require(await Web.ExecuteScriptAsync("""
+                (() => {
+                    const top = document.querySelector('.hero');
+                    const tail = document.querySelector('.tail');
+                    const y = top.getBoundingClientRect().top;
+                    top.dispatchEvent(new WheelEvent('wheel', {deltaY: 87, bubbles: true, cancelable: true}));
+                    const card = top.getBoundingClientRect();
+                    return tail.scrollTop > 0 && card.top === y &&
+                        card.top >= document.querySelector('.feed').getBoundingClientRect().top &&
+                        card.bottom < tail.getBoundingClientRect().top;
+                })()
+                """) == "true", "scroll without clipping the leading task");
+            await WaitFor(".tail.scrolled");
+            await TakeScreenshotAsync("scroll");
+        }
+        finally { ClientSize = normal; }
+    }
+
+    private async Task ClickAsync(string selector)
+    {
+        await WaitFor(selector);
+        await Web.ExecuteScriptAsync($"document.querySelector({JsonSerializer.Serialize(selector)}).click()");
+    }
+
+    private async Task WaitFor(string selector)
+    {
+        for (var i = 0; i < 80; i++)
+        {
+            if (await Web.ExecuteScriptAsync($"!!document.querySelector({JsonSerializer.Serialize(selector)})") == "true")
+                return;
+            await Task.Delay(60);
+        }
+        var debug = await Web.ExecuteScriptAsync("[document.visibilityState,devicePixelRatio,innerWidth,document.querySelector('.hero')?.className,document.querySelector('#notice').textContent]");
+        throw new TimeoutException(selector + " " + debug);
+    }
+
+    private async Task TakeScreenshotAsync(string name)
+    {
+        if (output == null) return;
+        await Task.Delay(360);
+        await using var file = File.Create(Path.Combine(output, $"windows-{name}.png"));
+        await Web.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png, file);
+    }
+}
