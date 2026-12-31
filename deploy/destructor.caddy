@@ -4,5 +4,26 @@ destructor.lucerna-studio.ru {
 		Referrer-Policy no-referrer
 		X-Content-Type-Options nosniff
 	}
-	reverse_proxy 127.0.0.1:5187
+	redir /download / 302
+	@downloads path / /destructor-windows-x64.zip /destructor-android.apk
+	handle @downloads {
+		root * /srv/destructor/public/current
+		header {
+			Cache-Control "no-store"
+			X-Robots-Tag "noindex, nofollow"
+			Content-Security-Policy "default-src 'none'; style-src 'unsafe-inline'; font-src data:; img-src data:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
+		}
+		header /destructor-windows-x64.zip {
+			Content-Type application/zip
+			Content-Disposition "attachment; filename=destructor-windows-x64.zip"
+		}
+		header /destructor-android.apk {
+			Content-Type application/vnd.android.package-archive
+			Content-Disposition "attachment; filename=destructor-android.apk"
+		}
+		file_server
+	}
+	handle {
+		reverse_proxy 127.0.0.1:5187
+	}
 }

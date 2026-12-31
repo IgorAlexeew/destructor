@@ -1,5 +1,5 @@
 #!/usr/bin/python3
-"""Store an atomic set of three packages, or activate just the API from that set."""
+"""Store a verified release or activate its API and publish its two clients."""
 
 import fcntl
 import hashlib
@@ -16,10 +16,11 @@ import time
 from http.client import HTTPException
 from urllib.request import ProxyHandler, build_opener
 
+from destructor_downloads import ANDROID, WINDOWS, publish
+
 BASE = Path("/opt/destructor")
+SITE = Path("/srv/destructor")
 BUNDLE = "destructor-linux-x64.tar.gz"
-WINDOWS = "destructor-windows-x64.zip"
-ANDROID = "destructor-android.apk"
 PACKAGES = (BUNDLE, WINDOWS, ANDROID)
 RELEASE_ID = re.compile(r"[0-9a-f]{40}-[1-9][0-9]{0,19}-[1-9][0-9]{0,5}")
 CONFIG = "appsettings.Production.json"
@@ -156,7 +157,7 @@ def point_to(base, directory):
     link.replace(base / "current")
 
 
-def activate(base, release, config):
+def activate(base, release, config, site):
     folder = base / "artifacts" / release
     archive = folder / BUNDLE
     if (folder / "SHA256SUMS").read_text(encoding="ascii") != checksums(folder):
@@ -182,6 +183,7 @@ def activate(base, release, config):
     try:
         service("restart")
         verify(release)
+        publish(folder, site)
     except Exception:
         if previous:
             point_to(base, previous)
@@ -199,7 +201,7 @@ def activate(base, release, config):
         (previous / CONFIG).unlink(missing_ok=True)
 
 
-def receive(command, stream, base=BASE):
+def receive(command, stream, base, site):
     parts = command.split()
     if len(parts) < 2 or not RELEASE_ID.fullmatch(parts[1]):
         raise ValueError("Invalid release ID")
@@ -210,7 +212,7 @@ def receive(command, stream, base=BASE):
         if action == "store" and len(args) == 1:
             store(base, release, args[0], stream)
         elif action == "activate" and not args:
-            activate(base, release, settings(release, stream))
+            activate(base, release, settings(release, stream), site)
         else:
             raise ValueError("Unknown delivery action")
     print(f"{action} OK {release}")
@@ -218,7 +220,7 @@ def receive(command, stream, base=BASE):
 
 if __name__ == "__main__":
     try:
-        receive(os.environ.get("SSH_ORIGINAL_COMMAND", ""), sys.stdin.buffer)
+        receive(os.environ.get("SSH_ORIGINAL_COMMAND", ""), sys.stdin.buffer, BASE, SITE)
     except (OSError, ValueError, tarfile.TarError, RuntimeError, subprocess.SubprocessError) as error:
         print(f"Delivery failed: {error}", file=sys.stderr)
         sys.exit(1)

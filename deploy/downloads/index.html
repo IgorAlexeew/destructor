@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#111c1d">
+  <meta name="description" content="Скачай Destructor для Windows и Android. Выбери главную задачу и держи её перед глазами в панели у края экрана и в виджете телефона.">
+  <title>Скачать Destructor для Windows и Android</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 30 24'%3E%3Cpath fill='%23ff8a4c' d='M1 22 13 2l3.1 5.2L7.2 22H1Zm9.7 0 9-15 9 15h-6.1l-2.9-4.9-3 4.9h-6Z'/%3E%3C/svg%3E">
+  <style>/* styles */</style>
+</head>
+<body>
+  <svg width="0" height="0" aria-hidden="true" class="icons">
+    <defs>
+      <g id="download" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M12 3v12m-5-5 5 5 5-5M4 15v4a1.5 1.5 0 0 0 1.5 1.5h13A1.5 1.5 0 0 0 20 19v-4"/>
+      </g>
+      <g id="ms" fill="currentColor">
+        <path d="M2 2h13v13H2zm15 0h13v13H17zM2 17h13v13H2zm15 0h13v13H17z"/>
+      </g>
+      <g id="robot" fill="currentColor">
+        <path fill-rule="evenodd" d="M1 26.5A19 19 0 0 1 39 26.5ZM10 18.2a1.7 1.7 0 1 0 3.4 0 1.7 1.7 0 1 0-3.4 0m16.6 0a1.7 1.7 0 1 0 3.4 0 1.7 1.7 0 1 0-3.4 0"/>
+        <path d="m8 4 5 9m19-9-5 9" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/>
+      </g>
+      <path id="arrow" d="M4 12h16m-7-7 7 7-7 7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+    </defs>
+  </svg>
+  <span id="windows" class="target"></span>
+  <span id="android" class="target"></span>
+  <main>
+    <div class="water" aria-hidden="true"><!-- fjord --></div>
+    <header>
+      <div class="signature">
+        <svg viewBox="0 0 30 24" aria-hidden="true"><path fill="currentColor" d="M1 22 13 2l3.1 5.2L7.2 22H1Zm9.7 0 9-15 9 15h-6.1l-2.9-4.9-3 4.9h-6Z"/></svg>
+        Destructor
+      </div>
+      <a class="source" href="https://github.com/IgorAlexeew/destructor">
+        GitHub
+        <svg aria-hidden="true" viewBox="0 0 24 24"><use href="#arrow"/></svg>
+      </a>
+    </header>
+    <div class="copy">
+      <h1>Главное<br>перед глазами<span>.</span></h1>
+      <p>Ты задаёшь порядок. Остальное подождёт.</p>
+    </div>
+    <div class="devices">
+      <a class="panel" href="#windows" aria-label="Показать версию для Windows" tabindex="-1">
+        <img alt="Панель Windows с главной задачей и списком следующих дел" width="414" height="684" src="{{panel_png}}">
+      </a>
+      <a class="phone" href="#android" aria-label="Показать версию для Android" tabindex="-1">
+        <img alt="Приложение Android с тем же списком задач" width="404" height="853" src="{{phone_png}}">
+      </a>
+    </div>
+    <div class="install">
+      <div class="actions">
+        <a class="get windows" href="/destructor-windows-x64.zip" download="destructor-windows-x64.zip">
+          <svg class="system" viewBox="0 0 32 32" aria-hidden="true"><use href="#ms"/></svg>
+          Скачать для Windows
+          <svg class="arrow" viewBox="0 0 24 24" aria-hidden="true"><use href="#download"/></svg>
+        </a>
+        <a class="get android" href="/destructor-android.apk" download="destructor-android.apk">
+          <svg class="system" viewBox="0 0 40 31" aria-hidden="true"><use href="#robot"/></svg>
+          Скачать для Android
+          <svg class="arrow" viewBox="0 0 24 24" aria-hidden="true"><use href="#download"/></svg>
+        </a>
+        <a class="other windows" href="#android" aria-label="Выбрать Android">Android
+          <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#arrow"/></svg>
+        </a>
+        <a class="other android" href="#windows" aria-label="Выбрать Windows">Windows
+          <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#arrow"/></svg>
+        </a>
+      </div>
+      <div class="info">
+        <span class="windows">ZIP · {{windows_size}} · x64</span>
+        <span class="android">APK · {{android_size}} · 8.0+</span>
+        <button type="button" class="guide" popovertarget="setup">
+          Как установить
+          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 8 5 5 5-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+        </button>
+      </div>
+    </div>
+
+    <section id="setup" popover aria-labelledby="setup-title">
+      <div class="bar">
+        <h2 id="setup-title">Установка</h2>
+        <button type="button" aria-label="Закрыть инструкцию" class="close" popovertarget="setup" popovertargetaction="hide">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m5 5 14 14m-14 0L19 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+        </button>
+      </div>
+      <section class="windows">
+        <h3>Windows 10 и 11 · x64</h3>
+        <ol>
+          <li>Распакуй весь ZIP в отдельную папку.</li>
+          <li>Запусти <code>Destructor.exe</code> и войди через Яндекс.</li>
+          <li>Задержи курсор посередине правого края экрана, чтобы открыть панель.</li>
+        </ol>
+        <p>Для панели нужен <a href="https://developer.microsoft.com/microsoft-edge/webview2/">WebView2 Runtime</a>.</p>
+      </section>
+      <section class="android">
+        <h3>Android 8.0 и новее</h3>
+        <div class="scan">
+          <!-- qr -->
+          <p>Наведи камеру телефона на QR-код, чтобы открыть эту страницу и скачать APK.</p>
+        </div>
+        <ol>
+          <li>Открой APK на телефоне и подтверди установку Destructor.</li>
+          <li>Запусти приложение и войди через Яндекс.</li>
+          <li>Удерживай свободное место на главном экране. Выбери «Виджеты» → Destructor → «Главное».</li>
+        </ol>
+      </section>
+      <p class="sync">Чтобы видеть одни и те же задачи на двух устройствах, войди на обоих в один аккаунт Яндекса.</p>
+      <details>
+        <summary>Сборка <code>{{short}}</code> и SHA-256</summary>
+        <a href="https://github.com/IgorAlexeew/destructor/commit/{{commit}}">Исходный код этой сборки</a>
+        <div class="hash windows">SHA-256 архива ZIP<code>{{windows_sha256}}</code></div>
+        <div class="hash android">SHA-256 файла APK<code>{{android_sha256}}</code></div>
+      </details>
+    </section>
+  </main>
+</body>
+</html>

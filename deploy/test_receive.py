@@ -7,6 +7,7 @@ import tempfile
 import unittest
 from unittest.mock import call, patch
 
+import destructor_downloads as downloads
 import receive
 
 
@@ -46,16 +47,19 @@ class DeliveryTests(unittest.TestCase):
         root = tempfile.TemporaryDirectory()
         self.addCleanup(root.cleanup)
         self.base = Path(root.name)
+        self.site = self.base / "site"
+        (self.site / "public").mkdir(parents=True)
+        (self.site / "template.html").write_text(downloads.template(), encoding="utf-8")
         for folder in ("artifacts", "releases"):
             (self.base / folder).mkdir()
 
     def store(self, release):
         data = bundle(package(release.encode()))
-        receive.receive(f"store {release} {sha256(data).hexdigest()}", BytesIO(data), self.base)
+        receive.receive(f"store {release} {sha256(data).hexdigest()}", BytesIO(data), self.base, self.site)
 
     def activate(self, release):
         config = json.dumps({"clientId": "testclient", "clientSecret": self.secret}).encode()
-        receive.receive(f"activate {release}", BytesIO(config), self.base)
+        receive.receive(f"activate {release}", BytesIO(config), self.base, self.site)
 
     def test_delivery_keeps_the_build_separate_from_running_api_and_settings(self):
         self.store(self.first)
@@ -84,6 +88,72 @@ class DeliveryTests(unittest.TestCase):
         for file in folder.iterdir():
             self.assertNotIn(self.secret.encode(), file.read_bytes())
 
+    def test_downloads_only_change_after_successful_activation(self):
+        public = self.site / "public"
+        link = public / "current"
+        self.store(self.first)
+        self.assertEqual([], list(public.iterdir()))
+        with patch("receive.service"), patch("receive.verify"):
+            self.activate(self.first)
+            first = link.resolve(strict=True)
+            self.store(self.second)
+            self.assertEqual(first, link.resolve())
+            self.assertIn("a" * 40, (link / "index.html").read_text())
+            self.activate(self.second)
+
+        self.assertNotEqual(first, link.resolve())
+        self.assertFalse(first.exists())
+        self.assertEqual({link, link.resolve()}, set(public.iterdir()))
+        self.assertEqual({"index.html", receive.WINDOWS, receive.ANDROID}, {f.name for f in link.iterdir()})
+        page = (link / "index.html").read_text(encoding="utf-8")
+        self.assertIn("/commit/" + "b" * 40, page)
+        self.assertIn("@font-face", page)
+        self.assertNotIn("{{", page)
+        self.assertNotIn(self.secret, page)
+        self.assertNotIn(receive.BUNDLE, page)
+        self.assertEqual(0o750, link.stat().st_mode & 0o777)
+        for file in link.iterdir():
+            self.assertEqual(0o640, file.stat().st_mode & 0o777)
+            self.assertFalse(file.is_symlink())
+        for name in downloads.CLIENTS:
+            source = self.base / "artifacts" / self.second / name
+            self.assertIn(f'href="/{name}"', page)
+            self.assertIn(receive.digest(source), page)
+            self.assertEqual(source.read_bytes(), (link / name).read_bytes())
+            self.assertFalse(source.samefile(link / name))
+        self.assertTrue((self.base / "artifacts" / self.first / receive.WINDOWS).is_file())
+
+    def test_failed_publication_restores_api_and_keeps_old_downloads(self):
+        public = self.site / "public"
+        self.store(self.first)
+        self.store(self.second)
+        with patch("receive.service") as service, patch("receive.verify") as verify:
+            self.activate(self.first)
+            previous = (public / "current").resolve(strict=True)
+            with (self.site / "template.html").open("a") as template:
+                template.write("{{unknown}}")
+            with self.assertRaisesRegex(ValueError, "Unresolved"):
+                self.activate(self.second)
+            self.assertEqual([call("restart")] * 3, service.call_args_list)
+            self.assertEqual([call(self.first), call(self.second), call(self.first)], verify.call_args_list)
+        self.assertEqual(previous, (public / "current").resolve(strict=True))
+        self.assertEqual({previous, public / "current"}, set(public.iterdir()))
+        self.assertEqual(self.first, (self.base / "current" / "Destructor.Api").read_text())
+
+    def test_publication_refuses_symlinks_and_corrupt_files(self):
+        self.store(self.first)
+        folder = self.base / "artifacts" / self.first
+        apk = folder / receive.ANDROID
+        moved = apk.rename(folder / "original.apk")
+        apk.symlink_to(moved)
+        with self.assertRaisesRegex(ValueError, "Missing client"):
+            downloads.publish(folder, self.site)
+        apk.unlink()
+        apk.write_bytes(b"other")
+        with self.assertRaisesRegex(ValueError, "checksum"):
+            downloads.publish(folder, self.site)
+        self.assertEqual([], list((self.site / "public").iterdir()))
+
     def test_only_the_active_release_retains_credentials_after_switch(self):
         for release in (self.first, self.second):
             self.store(release)
@@ -94,7 +164,7 @@ class DeliveryTests(unittest.TestCase):
 
     def test_production_settings_in_a_package_block_activation(self):
         data = bundle(package(extra=[("./" + receive.CONFIG, b"{}")]))
-        receive.receive(f"store {self.first} {sha256(data).hexdigest()}", BytesIO(data), self.base)
+        receive.receive(f"store {self.first} {sha256(data).hexdigest()}", BytesIO(data), self.base, self.site)
         with patch("receive.service") as service, self.assertRaises(FileExistsError):
             self.activate(self.first)
         service.assert_not_called()
@@ -107,7 +177,7 @@ class DeliveryTests(unittest.TestCase):
                         full + [("../escape", b"no")], full[:-1] + [(receive.ANDROID, b"")]]:
             data = release_set(entries)
             with self.subTest(entries=entries), self.assertRaises(ValueError):
-                receive.receive(f"store {self.first} {sha256(data).hexdigest()}", BytesIO(data), self.base)
+                receive.receive(f"store {self.first} {sha256(data).hexdigest()}", BytesIO(data), self.base, self.site)
             self.assertEqual([], list((self.base / "artifacts").iterdir()))
 
     def test_a_damaged_client_blocks_activation_of_mismatched_set(self):
@@ -120,7 +190,7 @@ class DeliveryTests(unittest.TestCase):
 
     def test_bad_transfer_or_damaged_storage_never_starts_the_api(self):
         with self.assertRaises(ValueError):
-            receive.receive(f"store {self.first} {'0' * 64}", BytesIO(b"incomplete"), self.base)
+            receive.receive(f"store {self.first} {'0' * 64}", BytesIO(b"incomplete"), self.base, self.site)
         self.assertEqual([], list((self.base / "artifacts").iterdir()))
         self.store(self.first)
         (self.base / "artifacts" / self.first / receive.BUNDLE).write_bytes(b"damaged")
@@ -135,10 +205,13 @@ class DeliveryTests(unittest.TestCase):
         with patch("receive.service") as service, patch("receive.verify") as verify:
             self.activate(self.first)
             previous = (self.base / "current").resolve()
+            public = self.site / "public" / "current"
+            clients = public.resolve(strict=True)
             verify.side_effect = [RuntimeError("new version did not start"), None]
             with self.assertRaisesRegex(RuntimeError, "did not start"):
                 self.activate(self.second)
             self.assertEqual(previous, (self.base / "current").resolve())
+            self.assertEqual(clients, public.resolve(strict=True))
             self.assertEqual(self.secret, json.loads((previous / receive.CONFIG).read_text())["Yandex"]["ClientSecret"])
             self.assertEqual([previous], list((self.base / "releases").iterdir()))
             self.assertTrue((self.base / "artifacts" / self.second / receive.BUNDLE).is_file())
@@ -151,6 +224,7 @@ class DeliveryTests(unittest.TestCase):
             with self.assertRaises(RuntimeError):
                 self.activate(self.first)
             self.assertEqual([call("restart"), call("stop")], service.call_args_list)
+        self.assertEqual([], list((self.site / "public").iterdir()))
         self.assertFalse((self.base / "current").is_symlink())
         self.assertEqual([], list((self.base / "releases").iterdir()))
 
@@ -166,7 +240,7 @@ class DeliveryTests(unittest.TestCase):
         for invalid in invalid_settings:
             with self.subTest(length=len(invalid)):
                 with self.assertRaises(ValueError) as error:
-                    receive.receive(f"activate {self.first}", BytesIO(invalid), self.base)
+                    receive.receive(f"activate {self.first}", BytesIO(invalid), self.base, self.site)
                 self.assertNotIn("test", str(error.exception))
         self.assertFalse((self.base / "current").is_symlink())
 
@@ -180,7 +254,7 @@ class DeliveryTests(unittest.TestCase):
             archive.addfile(tarfile.TarInfo("appsettings.json"))
         data = BytesIO(bundle(data.getvalue()))
         checksum = sha256(data.getvalue()).hexdigest()
-        receive.receive(f"store {self.second} {checksum}", data, self.base)
+        receive.receive(f"store {self.second} {checksum}", data, self.base, self.site)
         with patch("receive.service") as service, self.assertRaisesRegex(ValueError, "executable is missing"):
             self.activate(self.second)
         service.assert_not_called()
@@ -190,5 +264,5 @@ class DeliveryTests(unittest.TestCase):
     def test_invalid_operation_or_release_id_does_not_change_storage(self):
         for command in ["", "activate latest", f"other {self.first}", f"store {self.first}"]:
             with self.subTest(command=command), self.assertRaises(ValueError):
-                receive.receive(command, BytesIO(b""), self.base)
+                receive.receive(command, BytesIO(b""), self.base, self.site)
         self.assertEqual([], list((self.base / "artifacts").iterdir()))

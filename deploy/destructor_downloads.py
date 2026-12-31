@@ -1,0 +1,97 @@
+"""Build the download page and switch the two public clients as one release."""
+
+from base64 import b64encode
+import hashlib
+from pathlib import Path
+import re
+import shutil
+import tempfile
+
+WINDOWS = "destructor-windows-x64.zip"
+ANDROID = "destructor-android.apk"
+CLIENTS = (WINDOWS, ANDROID)
+
+
+def template():
+    """Package the app's local fonts, their licence and the website artwork at install time."""
+    deploy = Path(__file__).resolve().parent
+    web = deploy / "downloads"
+    ui = deploy.parent / "clients" / "ui"
+    base = (ui / "base.css").read_text(encoding="utf-8")
+    fonts = re.findall(r"@font-face\s*\{[^}]+\}", base)
+    if not fonts or not all("data:font/woff2" in font for font in fonts):
+        raise ValueError("Expected embedded UI fonts")
+    licence = (ui / "licenses" / "Manrope.txt").read_text(encoding="utf-8")
+    css = (web / "site.css").read_text(encoding="utf-8")
+    page = (web / "index.html").read_text(encoding="utf-8")
+    for image in ("panel", "phone"):
+        png = (web / f"{image}.png").read_bytes()
+        page = page.replace("{{" + image + "_png}}", "data:image/png;base64," + b64encode(png).decode("ascii"))
+    return (page.replace("/* styles */", "\n".join([f"/* {licence} */", *fonts, css]))
+            .replace("<!-- fjord -->", (web / "fjord.svg").read_text(encoding="utf-8"))
+            .replace("<!-- qr -->", (web / "phone.svg").read_text(encoding="utf-8")))
+
+
+def size_label(size):
+    if size < 1_000_000:
+        return f"{max(1, round(size / 1000))}\u00a0КБ"
+    return f"{size / 1_000_000:.1f}".replace(".", ",") + "\u00a0МБ"
+
+
+def render(page, release, clients):
+    commit = release.split("-")[0]
+    if not re.fullmatch("[0-9a-f]{40}", commit):
+        raise ValueError("Invalid source revision")
+    page = page.replace("{{commit}}", commit).replace("{{short}}", commit[:7])
+    for name in CLIENTS:
+        if f'href="/{name}"' not in page:
+            raise ValueError("Missing client link")
+        size, checksum = clients[name]
+        key = "windows" if name == WINDOWS else "android"
+        page = page.replace("{{" + key + "_size}}", size_label(size))
+        page = page.replace("{{" + key + "_sha256}}", checksum)
+    if "{{" in page:
+        raise ValueError("Unresolved download page field")
+    return page
+
+
+def publish(folder, site):
+    """Expose only the verified client pair. Never serve files from the private artifact store."""
+    page = (site / "template.html").read_text(encoding="utf-8")
+    public = site / "public"
+    current = public / "current"
+    previous = current.resolve(strict=True) if current.is_symlink() else None
+    if previous and (previous.parent != public.resolve() or not previous.name.startswith("clients-")):
+        raise ValueError("Unexpected client directory")
+
+    manifest = (folder / "SHA256SUMS").read_text(encoding="ascii").splitlines()
+    staging = Path(tempfile.mkdtemp(prefix="clients-", dir=public))
+    pending = public / ".next"
+    try:
+        clients = {}
+        for name in CLIENTS:
+            source, target = folder / name, staging / name
+            if source.is_symlink() or not source.is_file():
+                raise ValueError("Missing client package")
+            shutil.copyfile(source, target)
+            with target.open("rb") as stream:
+                checksum = hashlib.file_digest(stream, "sha256").hexdigest()
+            if f"{checksum}  {name}" not in manifest:
+                raise ValueError("Client checksum mismatch")
+            clients[name] = (target.stat().st_size, checksum)
+        (staging / "index.html").write_text(render(page, folder.name, clients), encoding="utf-8")
+        staging.chmod(0o750)
+        pending.unlink(missing_ok=True)
+        pending.symlink_to(staging.name, target_is_directory=True)
+        pending.replace(current)
+    except Exception:
+        pending.unlink(missing_ok=True)
+        shutil.rmtree(staging)
+        raise
+    if previous:
+        # Cleanup must not roll back an API whose public files already switched.
+        shutil.rmtree(previous, ignore_errors=True)
+
+
+if __name__ == "__main__":
+    print(template(), end="")
