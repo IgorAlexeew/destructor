@@ -309,6 +309,7 @@ button {
 #setup ol { margin: 18px 0; padding-left: 22px }
 #setup li { padding-left: 5px }
 #setup li + li { margin-top: 9px }
+#setup .windows p + p { margin-top: 12px }
 #setup li::marker { color: var(--sun); font-weight: 700 }
 .scan { gap: 19px; margin-top: 20px; font-size: 14px }
 .qr { width: 111px; height: 111px; border-radius: 13px }

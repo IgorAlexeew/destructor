@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using Microsoft.Web.WebView2.Core;
+using Microsoft.Win32;
 
 namespace Destructor.Windows;
 
@@ -27,7 +28,8 @@ internal static class Program
         {
             using var device = new Device(new DeviceStorage(data),
                 new ApiConnection(new Uri("https://destructor.lucerna-studio.ru/api/v1/")), OpenBrowser);
-            using var panel = new PanelWindow(device);
+            var startup = new StartupRegistration(Registry.CurrentUser, Application.ExecutablePath);
+            using var panel = new PanelWindow(device, startup);
             using var shutdown = new CancellationTokenSource();
             _ = panel.Handle;
             panel.BeginInvoke(async () =>

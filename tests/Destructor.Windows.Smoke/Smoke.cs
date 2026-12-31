@@ -5,6 +5,7 @@ using System.Web;
 using Destructor.Windows;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.WinForms;
+using Microsoft.Win32;
 
 namespace Destructor.Windows.Smoke;
 
@@ -36,8 +37,9 @@ internal sealed class Smoke : Form
             try
             {
                 TestEdge();
+                await TestStartupAsync().WaitAsync(TimeSpan.FromSeconds(35));
                 await TestHostAsync().WaitAsync(TimeSpan.FromSeconds(55));
-                Console.WriteLine("WebView2, login, storage, CRUD, undo, logout, account switching and activation checks passed.");
+                Console.WriteLine("WebView2, startup, login, storage, CRUD, undo, logout, account switching and activation checks passed.");
             }
             catch (Exception e) { Console.Error.WriteLine(e); Environment.ExitCode = 1; }
             finally { Close(); }
@@ -81,6 +83,41 @@ internal sealed class Smoke : Form
         Require(!edge.ShouldShow(true, 6000) && !edge.ShouldShow(true, 7000), "rearm");
         Require(!Activation.Valid(SignIn.Callback + "?a=1\n"), "activation");
         Require(!ApiConnection.Allowed("GET", "tasks/../auth/sessions"), "routes");
+    }
+
+    private async Task TestStartupAsync()
+    {
+        // Use a disposable subtree rather than this user's login settings.
+        var id = $@"Software\DestructorSmoke-{Guid.NewGuid():N}";
+        try
+        {
+            using var profile = Registry.CurrentUser.CreateSubKey(id, true, RegistryOptions.Volatile);
+            using var run = profile.CreateSubKey(StartupRegistration.RunKey, true, RegistryOptions.Volatile);
+            var exe = Path.Combine(folder.FullName, "Папка с пробелами", "Destructor.exe");
+            using var menu = new StartupMenuItem(new StartupRegistration(profile, exe));
+            menu.ReadState();
+            Require(menu.Enabled && !menu.Checked && run.ValueCount == 0, "startup off by default");
+            menu.PerformClick();
+            var value = StartupRegistration.ValueName;
+            Require(menu.Checked && (string?)run.GetValue(value) == $"\"{exe}\" --tray", "quoted tray command");
+            Require(new StartupRegistration(profile, exe).IsEnabled(), "startup persists across instances");
+            using var other = new StartupMenuItem(new StartupRegistration(profile, Path.Combine(folder.FullName, "Other.exe")));
+            other.ReadState();
+            Require(!other.Enabled && other.CheckState == CheckState.Indeterminate, "keep another installation");
+            menu.PerformClick();
+            Require(!menu.Checked && run.ValueCount == 0, "startup off");
+            menu.PerformClick();
+            run.DeleteValue(value);
+            menu.ReadState();
+            Require(!menu.Checked, "refresh startup state on menu open");
+
+            using var device = NewDevice();
+            using var panel = new PanelWindow(device, new StartupRegistration(profile, exe));
+            _ = panel.Handle;
+            await panel.InitializeAsync("--tray");
+            Require(!panel.Visible, "startup keeps the initialized panel hidden");
+        }
+        finally { Registry.CurrentUser.DeleteSubKeyTree(id, throwOnMissingSubKey: false); }
     }
 
     private async Task TestHostAsync()

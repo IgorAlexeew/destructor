@@ -53,7 +53,7 @@
     </div>
     <div class="install">
       <div class="actions">
-        <a class="get windows" href="/destructor-windows-x64.zip" download="destructor-windows-x64.zip">
+        <a class="get windows" href="/destructor-setup-x64.exe" download="destructor-setup-x64.exe">
           <svg class="system" viewBox="0 0 32 32" aria-hidden="true"><use href="#ms"/></svg>
           Скачать для Windows
           <svg class="arrow" viewBox="0 0 24 24" aria-hidden="true"><use href="#download"/></svg>
@@ -71,7 +71,7 @@
         </a>
       </div>
       <div class="info">
-        <span class="windows">ZIP · {{windows_size}} · x64</span>
+        <span class="windows">EXE · {{windows_size}} · x64</span>
         <span class="android">APK · {{android_size}} · 8.0+</span>
         <button type="button" class="guide" popovertarget="setup">
           Как установить
@@ -90,11 +90,12 @@
       <section class="windows">
         <h3>Windows 10 и 11 · x64</h3>
         <ol>
-          <li>Распакуй весь ZIP в отдельную папку.</li>
-          <li>Запусти <code>Destructor.exe</code> и войди через Яндекс.</li>
+          <li>Закрой Destructor, если он открыт. Запусти скачанный EXE.</li>
+          <li>После установки открой Destructor и войди через Яндекс.</li>
           <li>Задержи курсор посередине правого края экрана, чтобы открыть панель.</li>
         </ol>
-        <p>Для панели нужен <a href="https://developer.microsoft.com/microsoft-edge/webview2/">WebView2 Runtime</a>.</p>
+        <p>Для автозапуска нажми правой кнопкой на значок Destructor в трее и выбери «Запускать при входе в Windows».</p>
+        <p>Если нет <a href="https://developer.microsoft.com/microsoft-edge/webview2/">WebView2 Runtime</a>, мастер предложит скачать его с сайта Microsoft.</p>
       </section>
       <section class="android">
         <h3>Android 8.0 и новее</h3>
@@ -112,7 +113,7 @@
       <details>
         <summary>Сборка <code>{{short}}</code> и SHA-256</summary>
         <a href="https://github.com/IgorAlexeew/destructor/commit/{{commit}}">Исходный код этой сборки</a>
-        <div class="hash windows">SHA-256 архива ZIP<code>{{windows_sha256}}</code></div>
+        <div class="hash windows">SHA-256 установщика EXE<code>{{windows_sha256}}</code></div>
         <div class="hash android">SHA-256 файла APK<code>{{android_sha256}}</code></div>
       </details>
     </section>

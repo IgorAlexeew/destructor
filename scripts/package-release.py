@@ -6,6 +6,8 @@ import tarfile
 import tempfile
 import zipfile
 
+import windows_installer
+
 
 def check_zip(path, required):
     with zipfile.ZipFile(path) as archive:
@@ -13,21 +15,16 @@ def check_zip(path, required):
             raise ValueError(f"Invalid {path.name}")
 
 
-def package(server, windows, apk, output):
+def package(server, windows, apk, bootstrapper, version, output):
     if not (server / "Destructor.Api").is_file() or (server / "appsettings.Production.json").exists():
         raise ValueError("Expected a published API without deployment settings")
     check_zip(apk, {"AndroidManifest.xml", "classes.dex", "assets/index.html", "assets/app.js"})
     with tempfile.TemporaryDirectory(dir=output.parent) as temp:
         linux = Path(temp) / "destructor-linux-x64.tar.gz"
-        desktop = Path(temp) / "destructor-windows-x64.zip"
+        desktop = Path(temp) / "destructor-setup-x64.exe"
         with tarfile.open(linux, "w:gz") as archive:
             archive.add(server, arcname=".")
-        with zipfile.ZipFile(desktop, "w", zipfile.ZIP_DEFLATED) as archive:
-            for file in sorted(windows.rglob("*")):
-                if file.is_file() and file.suffix != ".pdb":
-                    archive.write(file, file.relative_to(windows).as_posix())
-        check_zip(desktop, {"Destructor.exe", "Destructor.dll", "coreclr.dll", "WebView2Loader.dll",
-                            "Microsoft.Web.WebView2.WinForms.dll", "licenses/Manrope.txt", "licenses/Phosphor.txt"})
+        windows_installer.build(windows, bootstrapper, version, desktop)
         with tarfile.open(output, "w", format=tarfile.USTAR_FORMAT) as release:
             release.add(linux, arcname=linux.name)
             release.add(desktop, arcname=desktop.name)
@@ -35,4 +32,5 @@ def package(server, windows, apk, output):
 
 
 if __name__ == "__main__":
-    package(*(Path(name).resolve(strict=False) for name in sys.argv[1:]))
+    server, windows, apk, bootstrapper, version, output = sys.argv[1:]
+    package(Path(server), Path(windows), Path(apk), Path(bootstrapper), version, Path(output))

@@ -33,7 +33,7 @@ def release_set(entries):
 
 
 def bundle(server):
-    return release_set([(receive.BUNDLE, server), (receive.ANDROID, b"apk"), (receive.WINDOWS, b"zip")])
+    return release_set([(receive.BUNDLE, server), (receive.ANDROID, b"apk"), (receive.WINDOWS, b"MZsetup")])
 
 
 class DeliveryTests(unittest.TestCase):
@@ -66,7 +66,7 @@ class DeliveryTests(unittest.TestCase):
         folder = self.base / "artifacts" / self.first
         self.assertEqual({"SHA256SUMS", *receive.PACKAGES}, {p.name for p in folder.iterdir()})
         self.assertEqual(b"apk", (folder / receive.ANDROID).read_bytes())
-        self.assertEqual(b"zip", (folder / receive.WINDOWS).read_bytes())
+        self.assertEqual(b"MZsetup", (folder / receive.WINDOWS).read_bytes())
         self.assertEqual(receive.checksums(folder), (folder / "SHA256SUMS").read_text())
         self.assertFalse((self.base / "current").exists())
         with self.assertRaises(ValueError):
@@ -122,6 +122,35 @@ class DeliveryTests(unittest.TestCase):
             self.assertEqual(source.read_bytes(), (link / name).read_bytes())
             self.assertFalse(source.samefile(link / name))
         self.assertTrue((self.base / "artifacts" / self.first / receive.WINDOWS).is_file())
+
+    def test_zip_rollback_is_only_available_for_already_stored_releases(self):
+        for name in (downloads.LEGACY_WINDOWS, receive.WINDOWS):
+            data = release_set([(receive.BUNDLE, package()), (receive.ANDROID, b"apk"), (name, b"PKzip")])
+            with self.subTest(name=name), self.assertRaises(ValueError):
+                receive.receive(f"store {self.first} {sha256(data).hexdigest()}", BytesIO(data), self.base, self.site)
+            self.assertEqual([], list((self.base / "artifacts").iterdir()))
+
+        # Reproduce the layout and manifest written by the previous receiver.
+        old = self.base / "artifacts" / self.first
+        old.mkdir()
+        entries = [(receive.BUNDLE, package()), (downloads.LEGACY_WINDOWS, b"PKzip"), (receive.ANDROID, b"apk")]
+        for name, content in entries:
+            (old / name).write_bytes(content)
+        (old / "SHA256SUMS").write_text("".join(
+            f"{sha256(content).hexdigest()}  {name}\n" for name, content in entries))
+        (self.site / "legacy-zip.html").write_text(
+            f'<a href="/{downloads.LEGACY_WINDOWS}">ZIP</a><a href="/{receive.ANDROID}">APK</a>')
+        self.store(self.second)
+        link = self.site / "public" / "current"
+        with patch("receive.service"), patch("receive.verify"):
+            for release, windows in [(self.first, downloads.LEGACY_WINDOWS), (self.second, receive.WINDOWS),
+                                     (self.first, downloads.LEGACY_WINDOWS)]:
+                self.activate(release)
+                self.assertEqual({"index.html", windows, receive.ANDROID}, {f.name for f in link.iterdir()})
+                self.assertIn(f'href="/{windows}"', (link / "index.html").read_text())
+            (old / receive.WINDOWS).write_bytes(b"MZsetup")
+            with self.assertRaisesRegex(ValueError, "exactly one"):
+                self.activate(self.first)
 
     def test_failed_publication_restores_api_and_keeps_old_downloads(self):
         public = self.site / "public"

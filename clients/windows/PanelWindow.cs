@@ -14,7 +14,7 @@ internal sealed class PanelWindow : Form
     private bool hover;
     private bool exiting;
 
-    public PanelWindow(Device device)
+    public PanelWindow(Device device, StartupRegistration startup)
     {
         this.device = device;
         Text = "Destructor";
@@ -34,6 +34,9 @@ internal sealed class PanelWindow : Form
             Reveal();
             page.Notify("account");
         });
+        var launch = new StartupMenuItem(startup);
+        menu.Opening += (_, _) => launch.ReadState();
+        menu.Items.Add(launch);
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add("Выйти из приложения", null, (_, _) => { exiting = true; Close(); });
         tray = new NotifyIcon

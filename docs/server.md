@@ -10,7 +10,9 @@ GitHub Actions проверяет API, клиент Windows и приложен�
 | --- | --- |
 | Запрос на слияние или отправка ветки, отличной от `main` | Исполнитель Windows проверяет настоящий WebView2 с временным API. Исполнитель Ubuntu запускает тесты .NET, Node.js и доставки, собирает Linux x64, Windows x64, тестовый и рабочий APK. Он проверяет комплект в изолированном каталоге. Удалённая доставка и подпись рабочим ключом пропускаются. |
 | Отправка `main` или ручной запуск сборки для `main` | После проверок [скрипт подписи](../scripts/sign-android.sh) подписывает рабочий APK. [Упаковщик](../scripts/package-release.py) объединяет три пакета. [Контрольная установка](../scripts/check-release.py) проверяет суммы, распаковку и запуск API с временной базой. [Доставка](../scripts/send-release.sh) отправляет весь комплект на сервер. |
-| Ручной запуск [Activate a server build](../.github/workflows/deploy.yml) с `main` | Приёмник повторно проверяет комплект, запускает выбранную версию API и после проверки `/health` публикует её ZIP и APK. Пользователь устанавливает приложения на устройствах отдельно. |
+| Ручной запуск [Activate a server build](../.github/workflows/deploy.yml) с `main` | Приёмник повторно проверяет комплект, запускает выбранную версию API и после проверки `/health` публикует её EXE и APK. Пользователь устанавливает приложения на устройствах отдельно. |
+
+На Ubuntu [скрипт упаковки Windows](../scripts/windows_installer.py) собирает [мастер NSIS](../clients/windows/installer/destructor.nsi) версии `0.1.<run_number>.<run_attempt>`. Скрипт сверяет SHA-256 загрузчика WebView2 с зафиксированным значением до и после упаковки. После распаковки через 7-Zip он сравнивает каждый файл с результатом `dotnet publish`. При замене загрузчика проверьте подпись Microsoft и обновите одновременно URL в сборке и хеш в скрипте. Подпись Authenticode самого установщика Destructor пока не настроена.
 
 Настройку ниже выполняют один раз перед первой отправкой `main`. Яндекс ID и DNS нужны до начала работы с API. Сохранить пакет на сервере можно до их настройки.
 
@@ -45,11 +47,11 @@ GitHub Actions проверяет API, клиент Windows и приложен�
 | Файл на сервере | Назначение |
 | --- | --- |
 | `destructor-linux-x64.tar.gz` | API с зависимостями и средой выполнения для Ubuntu x64. |
-| `destructor-windows-x64.zip` | Панель Windows x64 с .NET. После распаковки откройте `Destructor.exe`. |
+| `destructor-setup-x64.exe` | Установщик Windows x64 с .NET и загрузчиком WebView2. Создаёт ярлык в меню «Пуск» текущего пользователя. |
 | `destructor-android.apk` | Приложение с виджетом, подписанное постоянным ключом. Устанавливается на Android 8.0 и новее. |
 | `SHA256SUMS` | SHA-256 всех трёх файлов этого комплекта. |
 
-Пользователи скачивают ZIP и APK активной версии на [сайте Destructor](https://destructor.lucerna-studio.ru/). Для получения другой сохранённой сборки администратор может взять её идентификатор `Release` в сводке успешного запуска Actions и скачать файлы по SSH. Пример для PowerShell получает два клиента и сверяет их с манифестом. Замените значения `$server` и `$release` своими.
+Пользователи скачивают EXE и APK активной версии на [сайте Destructor](https://destructor.lucerna-studio.ru/). Для получения другой сохранённой сборки администратор может взять её идентификатор `Release` в сводке успешного запуска Actions и скачать файлы по SSH. Пример для PowerShell получает два клиента и сверяет их с манифестом. Замените значения `$server` и `$release` своими.
 
 ```powershell
 $server = 'ssh-alias'
@@ -57,7 +59,7 @@ $release = 'идентификатор-из-сводки-Actions'
 $remote = "${server}:/opt/destructor/artifacts/$release"
 scp "$remote/SHA256SUMS" .
 if ($LASTEXITCODE) { throw 'Не удалось получить контрольные суммы' }
-foreach ($name in 'destructor-windows-x64.zip','destructor-android.apk') {
+foreach ($name in 'destructor-setup-x64.exe','destructor-android.apk') {
     scp "$remote/$name" .
     if ($LASTEXITCODE) { throw "Не удалось получить $name" }
     $expected = (Get-Content SHA256SUMS | Where-Object { $_.EndsWith("  $name") }) -split '  '
@@ -75,11 +77,13 @@ foreach ($name in 'destructor-windows-x64.zip','destructor-android.apk') {
 
 ## Страница скачивания
 
-На сайте общедоступны [главная страница](https://destructor.lucerna-studio.ru/), [архив Windows](https://destructor.lucerna-studio.ru/destructor-windows-x64.zip) и [APK Android](https://destructor.lucerna-studio.ru/destructor-android.apk). Путь `/download` перенаправляет на главную. Вход через Яндекс нужен для доступа к задачам. Caddy получает файлы из `/srv/destructor/public/current`. Серверный архив, манифест и настройки API остаются в закрытых каталогах.
+На сайте общедоступны [главная страница](https://destructor.lucerna-studio.ru/), [установщик Windows](https://destructor.lucerna-studio.ru/destructor-setup-x64.exe) и [APK Android](https://destructor.lucerna-studio.ru/destructor-android.apk). Путь `/download` перенаправляет на главную. Вход через Яндекс нужен для доступа к задачам. Caddy получает файлы из `/srv/destructor/public/current`. Серверный архив, манифест и настройки API остаются в закрытых каталогах.
 
 [Установщик](../deploy/install.sh) собирает `/srv/destructor/template.html` из [макета](../deploy/downloads) и встроенных шрифтов. При активации [модуль публикации](../deploy/destructor_downloads.py) проверяет копии клиентов по SHA-256, подставляет размеры, контрольные суммы и ссылку на коммит. Он переключает `current` на новый каталог одной операцией и удаляет предыдущие публичные копии. Если подготовка файлов не удалась, сайт продолжает выдавать прежние клиенты, а приёмник возвращает прежнюю версию API. Простая загрузка комплекта командой `store` сайт не меняет.
 
-При обновлении существующего сервера установите модуль `destructor_downloads.py` рядом с приёмником в `/usr/local/libexec` с правами `root:root 0644`. Подготовьте `/srv/destructor` и шаблон с правами из [установщика](../deploy/install.sh). Подкаталог `public` принадлежит `destructor-publish:caddy` с правами `2750`, чтобы новые копии наследовали группу Caddy. После установки [приёмника](../deploy/receive.py) и публикации активной версии обновите только [конфигурацию сайта](../deploy/destructor.caddy), проверьте её командой `caddy validate --config /etc/caddy/Caddyfile` и выполните `systemctl reload caddy`. Сверьте SHA-256 обоих скачанных файлов со значениями из `SHA256SUMS` активной версии.
+При переходе с ZIP на EXE до замены шаблона сохраните прежний `/srv/destructor/template.html` в `/srv/destructor/legacy-zip.html` с правами `root:root 0644`. Этот файл нужен для повторной активации уже сохранённых сборок с ZIP. Новый приёмник принимает по команде `store` только комплекты с EXE. После активации такой сборки старый URL архива отвечает кодом 404. При возврате к старой сборке снова доступны ZIP и инструкция по распаковке.
+
+При обновлении существующего сервера установите модуль `destructor_downloads.py` рядом с приёмником в `/usr/local/libexec` с правами `root:root 0644`. Подготовьте `/srv/destructor` и шаблон с правами из [установщика](../deploy/install.sh). Подкаталог `public` принадлежит `destructor-publish:caddy` с правами `2750`, чтобы новые копии наследовали группу Caddy. Установите [приёмник](../deploy/receive.py) и до первой отправки нового комплекта обновите [конфигурацию сайта](../deploy/destructor.caddy), проверьте её командой `caddy validate --config /etc/caddy/Caddyfile` и выполните `systemctl reload caddy`. Сверьте SHA-256 обоих скачанных файлов со значениями из `SHA256SUMS` активной версии.
 
 ## Переход на раздельные списки аккаунтов
 

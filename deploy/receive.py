@@ -16,7 +16,7 @@ import time
 from http.client import HTTPException
 from urllib.request import ProxyHandler, build_opener
 
-from destructor_downloads import ANDROID, WINDOWS, publish
+from destructor_downloads import ANDROID, WINDOWS, clients_for, publish
 
 BASE = Path("/opt/destructor")
 SITE = Path("/srv/destructor")
@@ -33,7 +33,7 @@ def digest(path):
 
 
 def checksums(directory):
-    return "".join(f"{digest(directory / name)}  {name}\n" for name in PACKAGES)
+    return "".join(f"{digest(directory / name)}  {name}\n" for name in (BUNDLE, *clients_for(directory)))
 
 
 def split_packages(archive, directory):
@@ -50,6 +50,9 @@ def split_packages(archive, directory):
                 shutil.copyfileobj(source, target, 1024 * 1024)
     if remaining:
         raise ValueError("Incomplete release")
+    with (directory / WINDOWS).open("rb") as installer:
+        if installer.read(2) != b"MZ":
+            raise ValueError("Invalid Windows installer")
 
 
 def store(base, release, expected, stream):

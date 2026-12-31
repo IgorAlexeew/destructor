@@ -83,13 +83,22 @@ jobs:
         run: |
           bash scripts/sign-android.sh clients/android/app/build/outputs/apk/release/app-release-unsigned.apk \
             "$RUNNER_TEMP/destructor-android.apk"
+      - name: Prepare Windows installer tools and pinned WebView2 bootstrapper
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y --no-install-recommends nsis 7zip
+          curl --proto '=https' --proto-redir '=https' -fsSL --retry 3 --max-time 100 \
+            'https://msedge.sf.dl.delivery.mp.microsoft.com/filestreamingservice/files/63f5c9e2-3ccf-47c3-88cc-36a62477a1c5/MicrosoftEdgeWebview2Setup.exe' \
+            -o "$RUNNER_TEMP/MicrosoftEdgeWebview2Setup.exe"
       - name: Validate the complete release set
         run: |
           apk=clients/android/app/build/outputs/apk/release/app-release-unsigned.apk
           if [[ "$GITHUB_REF" == refs/heads/main && "$GITHUB_EVENT_NAME" != pull_request ]]; then
             apk="$RUNNER_TEMP/destructor-android.apk"
           fi
-          python3 scripts/package-release.py "$RUNNER_TEMP/server" "$RUNNER_TEMP/windows" "$apk" "$RUNNER_TEMP/release.tar"
+          python3 scripts/package-release.py "$RUNNER_TEMP/server" "$RUNNER_TEMP/windows" "$apk" \
+            "$RUNNER_TEMP/MicrosoftEdgeWebview2Setup.exe" "0.1.$GITHUB_RUN_NUMBER.$GITHUB_RUN_ATTEMPT" \
+            "$RUNNER_TEMP/release.tar"
           python3 scripts/check-release.py "$RUNNER_TEMP/release.tar"
       - name: Deliver directly to the owner's server
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'

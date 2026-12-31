@@ -7,9 +7,18 @@ import re
 import shutil
 import tempfile
 
-WINDOWS = "destructor-windows-x64.zip"
+WINDOWS = "destructor-setup-x64.exe"
+LEGACY_WINDOWS = "destructor-windows-x64.zip"
 ANDROID = "destructor-android.apk"
 CLIENTS = (WINDOWS, ANDROID)
+
+
+def clients_for(folder):
+    """Allow rollback to a stored ZIP release. Incoming bundles must use the installer."""
+    windows = [name for name in (WINDOWS, LEGACY_WINDOWS) if (folder / name).is_file()]
+    if len(windows) != 1:
+        raise ValueError("Expected exactly one Windows package")
+    return windows[0], ANDROID
 
 
 def template():
@@ -43,11 +52,12 @@ def render(page, release, clients):
     if not re.fullmatch("[0-9a-f]{40}", commit):
         raise ValueError("Invalid source revision")
     page = page.replace("{{commit}}", commit).replace("{{short}}", commit[:7])
-    for name in CLIENTS:
+    windows = WINDOWS if WINDOWS in clients else LEGACY_WINDOWS
+    for name in (windows, ANDROID):
         if f'href="/{name}"' not in page:
             raise ValueError("Missing client link")
         size, checksum = clients[name]
-        key = "windows" if name == WINDOWS else "android"
+        key = "android" if name == ANDROID else "windows"
         page = page.replace("{{" + key + "_size}}", size_label(size))
         page = page.replace("{{" + key + "_sha256}}", checksum)
     if "{{" in page:
@@ -57,7 +67,9 @@ def render(page, release, clients):
 
 def publish(folder, site):
     """Expose only the verified client pair. Never serve files from the private artifact store."""
-    page = (site / "template.html").read_text(encoding="utf-8")
+    names = clients_for(folder)
+    source_page = "legacy-zip.html" if LEGACY_WINDOWS in names else "template.html"
+    page = (site / source_page).read_text(encoding="utf-8")
     public = site / "public"
     current = public / "current"
     previous = current.resolve(strict=True) if current.is_symlink() else None
@@ -69,7 +81,7 @@ def publish(folder, site):
     pending = public / ".next"
     try:
         clients = {}
-        for name in CLIENTS:
+        for name in names:
             source, target = folder / name, staging / name
             if source.is_symlink() or not source.is_file():
                 raise ValueError("Missing client package")
