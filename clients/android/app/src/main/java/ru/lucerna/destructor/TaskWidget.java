@@ -7,6 +7,7 @@ import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.res.Configuration;
+import android.content.res.TypedArray;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
@@ -18,6 +19,7 @@ import android.widget.Toast;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
+import java.util.Arrays;
 import java.util.Locale;
 
 public final class TaskWidget extends AppWidgetProvider {
@@ -125,28 +127,22 @@ public final class TaskWidget extends AppWidgetProvider {
             String title = task.optString("title");
             views.setTextViewText(TITLES[i], title);
             views.setOnClickPendingIntent(TITLES[i], open(context, "edit", id));
-            views.setImageViewResource(ICONS[i], icon(task.optString("art")));
+            views.setImageViewResource(ICONS[i], icon(context, task.optString("art")));
             views.setContentDescription(ICONS[i], context.getString(R.string.complete, title));
             views.setOnClickPendingIntent(ICONS[i], complete(context, id, preview.optLong("revision")));
         }
         return views;
     }
 
-    private static int icon(String name) {
-        return switch (name) {
-            case "document" -> R.drawable.art_document;
-            case "camera" -> R.drawable.art_camera;
-            case "package" -> R.drawable.art_package;
-            case "coffee" -> R.drawable.art_coffee;
-            case "light" -> R.drawable.art_light;
-            case "auto" -> R.drawable.art_auto;
-            case "mail" -> R.drawable.art_mail;
-            case "house" -> R.drawable.art_house;
-            case "tools" -> R.drawable.art_tools;
-            case "book" -> R.drawable.art_book;
-            case "pine" -> R.drawable.art_pine;
-            case "sail" -> R.drawable.art_sail;
-            default -> R.drawable.art_plain;
-        };
+    private static int icon(Context context, String name) {
+        var resources = context.getResources();
+        int index = Arrays.binarySearch(resources.getStringArray(R.array.icon_names), name);
+        if (index < 0) return R.drawable.art_plain;
+        TypedArray icons = resources.obtainTypedArray(R.array.icon_drawables);
+        try {
+            return icons.getResourceId(index, R.drawable.art_plain);
+        } finally {
+            icons.recycle();
+        }
     }
 }

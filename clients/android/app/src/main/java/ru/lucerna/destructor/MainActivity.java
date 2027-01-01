@@ -7,6 +7,8 @@ import android.graphics.Insets;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.provider.Settings;
+import android.widget.Toast;
 import android.view.WindowInsets;
 import android.webkit.WebView;
 import android.window.OnBackInvokedDispatcher;
@@ -19,6 +21,8 @@ public final class MainActivity extends Activity {
     private LocalPage page;
     private boolean ready;
     private Intent pending;
+    private long permissionRequest;
+    private String pendingVersion;
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
@@ -38,6 +42,7 @@ public final class MainActivity extends Activity {
             });
         }
         page = new LocalPage(web, this::request);
+        UpdateJob.schedule(this);
         if (Build.VERSION.SDK_INT >= 33) {
             getOnBackInvokedDispatcher().registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT,
                     this::back);
@@ -53,6 +58,12 @@ public final class MainActivity extends Activity {
             pending = null;
             ready = true;
             open(initial, id);
+            checkUpdates();
+            return;
+        }
+        if ("installUpdate".equals(op)) {
+            JSONObject value = request.optJSONObject("value");
+            installUpdate(id, value == null ? "" : value.optString("version"));
             return;
         }
         if ("hide".equals(op) || "hold".equals(op)) {
@@ -77,6 +88,44 @@ public final class MainActivity extends Activity {
             } catch (Exception failure) {
                 runOnUiThread(() -> page.reply(id, null, true));
             }
+        });
+    }
+
+    private void checkUpdates() {
+        UpdateDownloads.IO.execute(() -> {
+            String version = UpdateDownloads.check(getApplicationContext());
+            runOnUiThread(() -> {
+                if (!isDestroyed()) page.event("update", version);
+            });
+        });
+    }
+
+    private void installUpdate(long id, String version) {
+        UpdateDownloads.IO.execute(() -> {
+            boolean valid = UpdateDownloads.canInstall(getApplicationContext(), version);
+            runOnUiThread(() -> {
+                if (isDestroyed()) return;
+                if (!valid) {
+                    page.event("update", null);
+                    page.reply(id, null, true);
+                    checkUpdates();
+                    return;
+                }
+                try {
+                    if (!getPackageManager().canRequestPackageInstalls()) {
+                        Toast.makeText(this, R.string.install_permission, Toast.LENGTH_LONG).show();
+                        startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                                Uri.parse("package:" + getPackageName())));
+                        permissionRequest = id;
+                        pendingVersion = version;
+                        return;
+                    }
+                    startActivity(UpdateProvider.install());
+                    page.reply(id, true, false);
+                } catch (RuntimeException unavailable) {
+                    page.reply(id, null, true);
+                }
+            });
         });
     }
 
@@ -119,7 +168,17 @@ public final class MainActivity extends Activity {
     @Override protected void onResume() {
         super.onResume();
         web.onResume();
-        if (ready) page.event("active", true);
+        if (permissionRequest != 0) {
+            long id = permissionRequest;
+            permissionRequest = 0;
+            if (getPackageManager().canRequestPackageInstalls()) installUpdate(id, pendingVersion);
+            else page.reply(id, true, false);
+            pendingVersion = null;
+        }
+        if (ready) {
+            page.event("active", true);
+            checkUpdates();
+        }
     }
 
     @Override protected void onPause() {

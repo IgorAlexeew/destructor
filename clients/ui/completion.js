@@ -49,7 +49,8 @@ function pour(nodes,g,p){
   const surface=wavePath(y),back=wavePath(y,true);
   // Trim the unfilled stroke at the same moving surface to avoid a double outline.
   const contour=Array.from({length:17},(_,i)=>round(i*6.25)+'% '+round((y(i*3)+.25)*100/48)+'%');
-  const clip='polygon(0 0,'+contour.join(',')+',100% 0)';
+  // Percentages on <use> otherwise resolve against each object's bounds. The liquid uses the SVG viewBox.
+  const clip=p<=.16?'none':'polygon(0 0,'+contour.join(',')+',100% 0) view-box';
   const gleam=wavePath(y,false,cx-half*.72,cx-half*.34);
   const fall=step(p,.03,.212),impact=fade(p,.18,.249);
   const radius=half*.15*fade(p,.025,.113)*(1-impact);

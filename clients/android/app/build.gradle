@@ -37,3 +37,41 @@ android {
     }
     lint { abortOnError true }
 }
+
+// RemoteViews needs compiled resources. Use the same path and optical offset as the editor.
+abstract class WidgetIcons extends DefaultTask {
+    @InputFile @PathSensitive(PathSensitivity.NONE) abstract RegularFileProperty getCatalog()
+    @OutputDirectory abstract DirectoryProperty getResourcesDir()
+
+    @TaskAction void render() {
+        def source = catalog.get().asFile.getText('UTF-8')
+        def icons = new groovy.json.JsonSlurper().parseText(source.substring(source.indexOf('{'), source.lastIndexOf('}') + 1))
+        icons.remove('none')
+        def root = resourcesDir.get().asFile
+        def drawables = new File(root, 'drawable')
+        def values = new File(root, 'values')
+        drawables.mkdirs()
+        values.mkdirs()
+        icons.each { name, shape ->
+            def (x, y, left, top, width, height, outline) = shape
+            new File(drawables, "art_${name}.xml").setText("""<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="25dp" android:height="25dp" android:viewportWidth="256" android:viewportHeight="256">
+    <group android:translateX="$x" android:translateY="$y">
+        <path android:fillColor="#D8DED9" android:pathData="$outline"/>
+    </group>
+</vector>""", 'UTF-8')
+        }
+        def items = icons.keySet().sort()
+        new File(values, 'task_icons.xml').setText("""<resources>
+    <string-array name="icon_names" translatable="false">${items.collect { "<item>$it</item>" }.join('')}</string-array>
+    <array name="icon_drawables">${items.collect { "<item>@drawable/art_$it</item>" }.join('')}</array>
+</resources>""", 'UTF-8')
+    }
+}
+
+androidComponents.onVariants(androidComponents.selector().all()) { variant ->
+    def icons = tasks.register("generate${variant.name.capitalize()}WidgetIcons", WidgetIcons) {
+        catalog.set(layout.projectDirectory.file('../../ui/icon-paths.js'))
+    }
+    variant.sources.res.addGeneratedSourceDirectory(icons, { it.resourcesDir })
+}

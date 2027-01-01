@@ -86,6 +86,28 @@ public sealed class StoreTests : IDisposable
     }
 
     [Fact]
+    public void ExtendedIconsSurviveReopeningAndStayReadableByThePreviousApi()
+    {
+        var service = new TaskService(OpenStore(), TimeProvider.System);
+        var task = service.Create(0, "Приём у врача", null, TaskList.Required, null, TaskIcon.Tooth);
+        Assert.Equal("None", Execute("SELECT icon FROM tasks;"));
+        Assert.Equal("Tooth", Execute("SELECT name FROM task_icons;"));
+        Assert.Equal(4L, Execute("PRAGMA user_version;"));
+        var id = task.Item.Id;
+        service.Complete(1, id);
+        var later = new TaskService(OpenStore(), TimeProvider.System);
+        Assert.Equal(TaskIcon.Tooth, later.Reopen(2, id).Item.Icon);
+        later.Update(3, id, "Лекарства", null, TaskIcon.Medicine, TaskList.Pile, null);
+        Assert.Equal(TaskIcon.Medicine, later.Get(id).Item.Icon);
+        later.Update(4, id, "Фото", null, TaskIcon.Camera, TaskList.Pile, null);
+        Assert.Equal("Camera", Execute("SELECT icon FROM tasks;"));
+        Assert.Equal(0L, Execute("SELECT COUNT(*) FROM task_icons;"));
+        later.Update(5, id, "В офис", null, TaskIcon.Briefcase, TaskList.Required, null);
+        later.Delete(6, id);
+        Assert.Equal(0L, Execute("SELECT COUNT(*) FROM task_icons;"));
+    }
+
+    [Fact]
     public void ReopeningADatabaseKeepsTasksHistoryAndRevision()
     {
         var service = new TaskService(OpenStore(), TimeProvider.System);

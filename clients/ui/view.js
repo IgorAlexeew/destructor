@@ -166,6 +166,31 @@ export function paint(dev, animate = false) {
   if (animate) root.querySelector('.surface')?.classList.add('arrive');
   sizeContent();
 }
+// Insert independently of paint() so a completed download never replaces the list or draft.
+export function showUpdate(version, installing, disabled) {
+  const parent = root.querySelector('.welcome-copy,.mobile-view,.panel');
+  if (!parent) return;
+  let button = parent.querySelector('.update');
+  if (!version) {
+    if (button) { button.remove();sizeContent(); }
+    return;
+  }
+  if (!button) {
+    button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'update';
+    button.dataset.do = 'installUpdate';
+    button.innerHTML = icon('update') + '<span class="digits"></span><span class="ink"></span>';
+    if (parent.matches('.welcome-copy')) parent.append(button);
+    else parent.prepend(button);
+    sizeContent();
+  }
+  button.querySelector('.digits').textContent = version;
+  button.querySelector('.ink').textContent = installing ? 'Подготовка…'
+    : mobile() ? 'Установить обновление' : 'Обновить и перезапустить';
+  button.disabled = disabled || installing;
+}
+
 export function sizeContent() {
   root.querySelectorAll('textarea').forEach(sizeField);
   const list = root.querySelector('.feed.primary');

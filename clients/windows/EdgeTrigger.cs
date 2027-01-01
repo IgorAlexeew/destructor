@@ -8,12 +8,18 @@ internal sealed class EdgeTrigger
     private bool armed = true;
     private bool visited;
 
-    public static bool Contains(Rectangle work, Point cursor, double scale)
+    private const int DwellMs = 260;
+    public bool Waiting => entered.HasValue;
+    public double Progress(long now) => entered is long start ? Math.Clamp((now - start) / (double)DwellMs, 0, 1) : 0;
+
+    public static Rectangle Zone(Rectangle work, double scale)
     {
-        var radius = Math.Min(work.Height / 4, (int)Math.Round(150 * scale));
-        return work.Contains(cursor) && cursor.X >= work.Right - Math.Ceiling(3 * scale)
-            && Math.Abs(cursor.Y - (work.Top + work.Height / 2)) <= radius;
+        var height = Math.Min(work.Height / 2, (int)Math.Round(300 * scale));
+        var width = (int)Math.Ceiling(4 * scale);
+        return new(work.Right - width, work.Top + (work.Height - height) / 2, width, height);
     }
+
+    public static bool Contains(Rectangle work, Point cursor, double scale) => Zone(work, scale).Contains(cursor);
 
     public bool ShouldShow(bool inside, long now)
     {
@@ -25,7 +31,7 @@ internal sealed class EdgeTrigger
         if (!inside || !armed)
             return false;
         entered ??= now;
-        return now - entered >= 260;
+        return now - entered >= DwellMs;
     }
 
     public void Opened(bool byHover)

@@ -12,6 +12,7 @@ internal sealed class LocalPage(WebView2 browser, Device device, Action hide)
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
     private readonly TaskCompletionSource ready = new(TaskCreationOptions.RunContinuationsAsynchronously);
     public Task Ready => ready.Task;
+    public Func<string, Task>? InstallUpdate { private get; set; }
 
     public async Task StartAsync()
     {
@@ -72,6 +73,13 @@ internal sealed class LocalPage(WebView2 browser, Device device, Action hide)
             if (op == "hide")
             {
                 hide();
+                Post(new { id, value = true });
+                return;
+            }
+
+            if (op == "installUpdate" && InstallUpdate != null && !device.Hold)
+            {
+                await InstallUpdate(body.GetProperty("value").GetProperty("version").GetString() ?? "");
                 Post(new { id, value = true });
                 return;
             }

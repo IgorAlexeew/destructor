@@ -1,4 +1,4 @@
-"""Build the three files consumed by deploy/receive.py in a temporary directory."""
+"""Build the API and clients. sign-updates.py appends the signed update description."""
 
 from pathlib import Path
 import sys
@@ -18,7 +18,7 @@ def check_zip(path, required):
 def package(server, windows, apk, bootstrapper, version, output):
     if not (server / "Destructor.Api").is_file() or (server / "appsettings.Production.json").exists():
         raise ValueError("Expected a published API without deployment settings")
-    check_zip(apk, {"AndroidManifest.xml", "classes.dex", "assets/index.html", "assets/app.js"})
+    check_zip(apk, {"AndroidManifest.xml", "classes.dex", "assets/index.html", "assets/app.js", "assets/update-key.pub"})
     with tempfile.TemporaryDirectory(dir=output.parent) as temp:
         linux = Path(temp) / "destructor-linux-x64.tar.gz"
         desktop = Path(temp) / "destructor-setup-x64.exe"

@@ -36,6 +36,7 @@ install -d -o root -g root -m 0755 /var/lib/destructor-publish /var/lib/destruct
 install -d -o root -g root -m 0755 /srv/destructor
 install -d -o destructor-publish -g caddy -m 2750 /srv/destructor/public
 install -o root -g root -m 0644 "$template" /srv/destructor/template.html
+install -o root -g root -m 0644 ../clients/ui/update-key.pub /srv/destructor/update-key.pub
 install -o root -g root -m 0644 -D destructor_downloads.py /usr/local/libexec/destructor_downloads.py
 install -o root -g root -m 0755 -D receive.py /usr/local/libexec/destructor-receive
 install -o root -g root -m 0440 destructor.sudoers /etc/sudoers.d/destructor

@@ -4,12 +4,12 @@
 .android .glass:before{content:"";position:absolute;inset:0;background:linear-gradient(180deg,#0b171c84 0,#09191ea8 54px,#11212873 70px,#15222600 101px,#14222600 29%,#111d2085 42%,#0e191cd6 57%,#0f191ce6 83%,#101918f5 100%);pointer-events:none;z-index:-2}
 .android .surface{background:transparent;--pad:18px;--muted:#c0cec9}
 .mobile-view{display:flex;flex-direction:column;flex:1;min-height:0}
-.mobile-head,.android .drag-tip{height:54px;padding:0 calc(var(--pad) - 7px);display:flex;align-items:center;justify-content:space-between;flex:none;color:white;border:0}
-.mobile-head button{height:44px;padding:0 8px;gap:8px;font-size:13px;font-weight:690;letter-spacing:-.01em;border-radius:20px;text-shadow:0 1px 6px #001312a0}
+.mobile-head,.android .drag-tip{height:60px;padding:0 calc(var(--pad) - 6px);display:flex;align-items:center;justify-content:space-between;flex:none;color:white;border:0}
+.mobile-head button{height:44px;padding:0 13px 0 12px;gap:9px;font-size:13px;font-weight:690;letter-spacing:-.01em;border-radius:20px;text-shadow:0 1px 6px #001312a0}
 .mobile-head button:hover{background:#14232830}
 .mobile-head svg{width:18px;height:18px;stroke-width:1.9;filter:drop-shadow(0 1px 4px #10222170)}
 .android .drag-tip{justify-content:center;text-shadow:0 1px 3px #14261d;background:#0d1e20a8}
-.android .network{background:#0d1c20d9;min-height:34px}
+.android .network{background:#0d1c20d9;min-height:44px}
 .android .space{--sky-gap:clamp(66px,27cqw,97px);
   background:linear-gradient(180deg,rgb(10 27 30 / calc(.93 * var(--sky-shade,0))),transparent 55%)}
 .android .space .feed{padding-top:var(--sky-gap);padding-bottom:10px;scrollbar-width:none;mask-image:linear-gradient(transparent,black 10px,black calc(100% - 7px),transparent)}
@@ -17,7 +17,7 @@
 .android .network+.space .editor .confirm{padding-top:12px;margin-inline:calc(-1 * var(--pad));padding-inline:var(--pad)}
 .android .edit-main{margin-inline:calc(-1 * var(--pad))}
 .android .feed,.android .edit-main{box-shadow:inset 0 184px 100px -55px rgb(11 26 28 / var(--veil,0))}
-.android .network+.space{--sky-gap:clamp(28px,calc(27cqw - 38px),59px)}
+.android .network+.space{--sky-gap:clamp(28px,calc(27cqw - 44px),53px)}
 .android .hero{min-height:167px;padding:16px 18px 15px;box-shadow:0 12px 22px -14px #0317218a;border-radius:17px}
 .android .hero .task-text{padding:7px 0 5px}
 .android .hero .seal{top:50px;bottom:6px}
@@ -43,12 +43,12 @@
 .mobile-dock .route.split{gap:9px;grid-template-columns:1.08fr 1fr}
 .mobile-dock .route .destination{min-height:69px;padding:11px 12px;gap:6px;border-radius:13px}
 .mobile-dock .route .label{font-size:14px}
-.mobile-dock .route .amount{font-size:10px;margin-top:2px}
+.mobile-dock .route .amount{font-size:10px;position:relative;top:.09em}
 .mobile-dock .route .select-mark{width:16px;height:16px;left:12px;bottom:11px}
 .mobile-dock .add{margin:0;width:56px;height:56px}
 .mobile-dock .add svg{width:26px;height:26px;stroke-width:1.7}
 .mobile-dock .route .landing{padding:5px 7px;left:6px;bottom:6px;gap:3px}
-.mobile-dock:has(.add) .route .print{width:78%;max-height:65%;right:-2px}
+.mobile-dock:has(.add) .route .print{width:78%;max-height:65%;right:0}
 .mobile-dock:has(.add) .route .amount{font-size:10px;opacity:.92}
 @container(max-width:335px){.mobile-dock:has(.add) .route .amount{display:none}}
 .android .sheet{background:linear-gradient(180deg,transparent 93px,#10201f20 116px,#101e1dda 159px,#101e1df8 181px,#111c1df6 260px);padding-top:0}
@@ -78,7 +78,7 @@
 .choices [aria-pressed=true]{color:var(--fg)}
 .choices [aria-pressed=true] .sample{outline:2px solid var(--paper);outline-offset:1px}
 .choices [aria-pressed=true] i{display:grid}
-.paper-picker .confirm{border:0;padding:24px 0 10px;justify-content:space-between}
+.paper-picker .confirm{border:0;padding:20px 0 16px;justify-content:space-between}
 .paper-picker .commit{flex:0 0 58%}
 .android .glass:has(.paper-picker):after{position:absolute;bottom:0;left:0;right:0;height:20px;content:"";background:#17201f;z-index:-1}
 @container(max-width:343px){

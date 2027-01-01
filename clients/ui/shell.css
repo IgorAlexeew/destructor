@@ -22,8 +22,8 @@
 .android .mobile-dock{padding-bottom:13px}
 .editor .erase,.account{display:flex;align-items:center;justify-content:center;flex:none;
   min-height:42px;font-size:13px;font-weight:650;letter-spacing:0;border-radius:12px;padding:0 12px;gap:9px}
-.erase{color:#efaf91;align-self:flex-start;margin:12px 0 0 -10px}
-.account{color:var(--muted);margin:16px 0 -8px;width:100%}
+.erase{color:#efaf91;align-self:flex-start;margin:12px 0 0}
+.account{color:var(--muted);margin:16px 0 0;width:100%}
 .account svg{width:18px;height:18px}
 .erase:hover,.account:hover{background:#ffffff08}
 .paper-picker{max-height:100%;overflow:auto}
@@ -79,7 +79,8 @@ dialog button[value=yes]{color:var(--ink);background:#ffa676}
 @media(max-height:420px){
   .android .surface{background:#102020ed}
   .android .space,.android .network+.space{--sky-gap:12px}
-  .android .mobile-head{height:46px}
+  .android .mobile-head{height:48px}
+  .android .space>.snack{top:2px}
   .android .mobile-dock .destination{min-height:50px}
   .android .mobile-dock .select-mark{display:none}
   .welcome-copy{padding:18px}
@@ -103,4 +104,19 @@ dialog button[value=yes]{color:var(--ink);background:#ffa676}
 }
 @media (prefers-reduced-motion: reduce) {
   *,*::before,*::after{transition:none!important;animation:none!important;scroll-behavior:auto!important}
+}
+
+.update{display:flex;width:100%;flex:none;gap:10px;justify-content:center;align-items:center;
+  min-height:46px;padding:8px var(--pad,16px);background:#302a23;color:#ffc39d;font:670 13px/1.35 var(--type)}
+.update svg{flex:none;width:18px;height:18px;stroke-width:1.9}
+.update .digits{font-size:12px;color:#edcbb2}
+.update .ink{margin-left:auto;white-space:normal;text-align:right}
+.update:not(:disabled):hover{background:#403329}
+.welcome-copy .update{margin-top:14px;border-radius:14px}
+@container(max-width:385px){
+  .update{gap:7px;padding-inline:12px;font-size:12px}
+}
+@container(max-width:322px){
+  .update .digits{display:none}
+  .update .ink{margin-left:0}
 }

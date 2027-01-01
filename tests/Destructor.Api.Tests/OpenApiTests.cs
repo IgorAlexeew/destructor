@@ -13,6 +13,8 @@ public sealed class OpenApiTests
         var json = await client.GetStringAsync("/openapi/v1.json");
         var schema = JsonNode.Parse(json)!;
         var icons = schema["components"]!["schemas"]!["TaskIcon"]!["enum"]!.AsArray();
+        Assert.Equal(181, icons.Count);
+        Assert.Contains(icons, icon => icon!.GetValue<string>() == "tooth");
         Assert.Contains(icons, icon => icon!.GetValue<string>() == "camera");
         Assert.Contains(icons, icon => icon!.GetValue<string>() == "none");
         var paths = schema["paths"]!;

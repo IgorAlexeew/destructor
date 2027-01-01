@@ -13,7 +13,7 @@ import destructor_downloads as downloads
 import receive  # Linux-only receiver
 
 
-def verify(archive):
+def verify(archive, public_key):
     release = "f" * 40 + "-1-1"
     with tempfile.TemporaryDirectory() as work:
         base = Path(work)
@@ -21,6 +21,7 @@ def verify(archive):
         (base / "releases").mkdir()
         site = base / "site"
         (site / "public").mkdir(parents=True)
+        (site / "update-key.pub").write_bytes(public_key.read_bytes())
         (site / "template.html").write_text(downloads.template(), encoding="utf-8")
         with archive.open("rb") as stream:
             checksum = file_digest(stream, "sha256").hexdigest()
@@ -34,9 +35,9 @@ def verify(archive):
             service.assert_called_once_with("restart")
             health.assert_called_once_with(release)
         public = (site / "public" / "current").resolve(strict=True)
-        if {path.name for path in public.iterdir()} != {"index.html", *downloads.CLIENTS}:
+        if {path.name for path in public.iterdir()} != {"index.html", *downloads.CLIENTS, downloads.UPDATES}:
             raise ValueError("Unexpected public downloads")
-        for name in downloads.CLIENTS:
+        for name in (*downloads.CLIENTS, downloads.UPDATES):
             if receive.digest(public / name) != receive.digest(folder / name):
                 raise ValueError("Published client checksum mismatch")
         current = (base / "current").resolve(strict=True)
@@ -46,4 +47,5 @@ def verify(archive):
 
 
 if __name__ == "__main__":
-    verify(Path(sys.argv[1]))
+    key = Path(sys.argv[2]) if len(sys.argv) > 2 else Path(__file__).resolve().parents[1] / "clients/ui/update-key.pub"
+    verify(Path(sys.argv[1]), key)

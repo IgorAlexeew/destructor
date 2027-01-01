@@ -5,7 +5,7 @@ destructor.lucerna-studio.ru {
 		X-Content-Type-Options nosniff
 	}
 	redir /download / 302
-	@downloads path / /destructor-setup-x64.exe /destructor-windows-x64.zip /destructor-android.apk
+	@downloads path / /destructor-setup-x64.exe /destructor-windows-x64.zip /destructor-android.apk /updates.json
 	handle @downloads {
 		root * /srv/destructor/public/current
 		header {
@@ -13,6 +13,7 @@ destructor.lucerna-studio.ru {
 			X-Robots-Tag "noindex, nofollow"
 			Content-Security-Policy "default-src 'none'; style-src 'unsafe-inline'; font-src data:; img-src data:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
 		}
+		header /updates.json Content-Type application/json
 		header /destructor-setup-x64.exe {
 			Content-Type application/octet-stream
 			Content-Disposition "attachment; filename=destructor-setup-x64.exe"

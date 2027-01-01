@@ -48,6 +48,26 @@ public sealed class TaskApiTests
     }
 
     [Fact]
+    public async Task EveryIconSurvivesSavingAndReadingOnAnotherDeviceIncludingClearingIt()
+    {
+        using var server = new TestServer();
+        using var windows = server.Device();
+        using var android = server.Device(android: true);
+        var task = await windows.Change(HttpMethod.Post, "", 0, new { title = "Значок" });
+        var icons = Enum.GetValues<TaskIcon>().Where(icon => icon != TaskIcon.None).Append(TaskIcon.None);
+        foreach (var icon in icons)
+        {
+            var name = JsonNamingPolicy.CamelCase.ConvertName(icon.ToString());
+            task = await windows.Change(HttpMethod.Put, $"/{task.Item.Id}", task.Revision,
+                new { title = "Значок", list = "required", icon = name });
+            Assert.Equal(icon, task.Item.Icon);
+            var page = await android.ReadPage("?limit=1");
+            Assert.Equal(task.Revision, page.Revision);
+            Assert.Equal(icon, Assert.Single(page.Items).Icon);
+        }
+    }
+
+    [Fact]
     public async Task RequiredIsTheDefaultAndTheWidgetCanLimitTheResult()
     {
         using var server = new TestServer();

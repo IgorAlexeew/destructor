@@ -1,9 +1,10 @@
 import { call, on, isWindows } from './platform.js';
 import { Workspace } from './workspace.js';
 import { draft, locate, saveCommand, iconNames } from './board.js';
+import { browseIcons, selectIcon } from './icon-picker.js';
 import { papers } from './artwork.js';
 import { root, paint, confirmDialog, confirmText, renderUndo, sizeField, shade, scrollArea,
-  sizeContent, setDestination, notice } from './view.js';
+  sizeContent, setDestination, showUpdate, notice } from './view.js';
 import { bindDrag, dragging } from './drag.js';
 import { capture, settle, paintPending, filling, toggleCompletion, stopAllCompletions } from './completion.js';
 
@@ -14,6 +15,7 @@ const dev = {
   get board() { return workspace.board; },
   get offline() { return workspace.offline; }
 };
+let updateVersion = null, installing = false;
 let writing = false, reading = null, undoTimer, undoText, hostActive = true;
 const modal = () => root.querySelector('dialog[open]');
 const editing = () => !!(dev.card || dev.paperDraft || modal());
@@ -24,8 +26,31 @@ const errorText = error => {
   if (error.status === 403) return 'Яндекс подтвердил вход для другого приложения. Повтори вход в Destructor.';
   return 'Не удалось связаться с сервером.';
 };
+const busy = () => editing() || dragging() || writing || filling() || !!workspace.undo;
+function updateAction() {
+  const waiting = busy() || dev.signingIn;
+  // Do not insert or move a control under a gesture, the editor, or an active undo.
+  if (waiting && !root.querySelector('.update')) return;
+  showUpdate(updateVersion, installing, waiting);
+}
 function syncShell() {
-  call('hold', { enabled: editing() || dragging() || writing || filling() || !!workspace.undo }).catch(()=>{});
+  call('hold', { enabled: busy() }).catch(()=>{});
+  updateAction();
+}
+async function installUpdate() {
+  if (installing || busy() || !updateVersion || dev.signingIn) return;
+  installing = true;
+  root.inert = true;
+  updateAction();
+  try {
+    await call('installUpdate', { version:updateVersion });
+  } catch {
+    notice('Не удалось запустить обновление. Повтори попытку позже.');
+  } finally {
+    installing = false;
+    root.inert = false;
+    updateAction();
+  }
 }
 function paintCurrent(animate = false) {
   paint(dev, animate);
@@ -79,7 +104,7 @@ function expired() {
 }
 async function refresh(force = false) {
   if (reading) return reading;
-  if (!dev.signedIn || writing || dragging() || filling() || (!force && (editing() || !hostActive))) return;
+  if (!dev.signedIn || installing || writing || dragging() || filling() || (!force && (editing() || !hostActive))) return;
   const previous = dev.board;
   reading = (async()=>{
     try {
@@ -219,6 +244,7 @@ function selectList(list) {
   } else changeScreen(list);
 }
 function back() {
+  if (installing) return;
   if (modal()) return modal().close('cancel');
   if (dragging()) return cancelDrag();
   if (writing) return;
@@ -233,10 +259,11 @@ async function execute(button) {
   // A refresh may land between a gesture and its animation finishing.
   const revision=dev.visibleRevision;
   const id=button.closest('[data-id]')?.dataset.id;
-  if (dragging() || writing || !action || button.disabled) return;
+  if (installing || dragging() || writing || !action || button.disabled) return;
   if (filling() && action!=='complete') stopAllCompletions();
   if (action==='complete' && filling() && !button.closest('.filling')) return;
   switch (action) {
+    case 'installUpdate': await installUpdate();break;
     case 'login':
       try { await call('login');dev.signingIn=true;paintCurrent(); }
       catch { notice('Браузер не открылся. Проверь приложение по умолчанию.'); }
@@ -248,10 +275,11 @@ async function execute(button) {
     case 'new': edit();break;
     case 'cancel': case 'cancel-paper': back();break;
     case 'commit': await save();break;
+    case 'icons': browseIcons(root,dev.card.art);break;
     case 'choose-art':
       if (!iconNames.includes(button.dataset.art)) return;
       dev.card.art=button.dataset.art;
-      for(const b of root.querySelectorAll('[data-art]')) b.setAttribute('aria-pressed',String(b.dataset.art===dev.card.art));
+      selectIcon(root,dev.card.art);
       break;
     case 'complete':
       toggleCompletion(id, taskId=>apply({action:'complete',id:taskId},revision,'Готово'),syncShell);
@@ -312,7 +340,7 @@ root.addEventListener('input',e=>{
 });
 root.addEventListener('scroll',e=>{if(e.target.matches('.feed,.edit-main,.tail'))shade(e.target);},true);
 document.addEventListener('keydown',e=>{
-  if (e.isComposing || modal()) return;
+  if (installing || e.isComposing || modal()) return;
   if (e.key==='Escape') { e.preventDefault();back();return; }
   if (!dev.signedIn || writing || dev.paperDraft || dragging())return;
   if (dev.card && e.key==='Enter' && (e.ctrlKey || e.target.matches('.title'))) {
@@ -373,6 +401,10 @@ function initialize(state) {
   else if (state.signedIn) refresh(true);
   if (state.error) notice(state.error);
 }
+on('update', version=>{
+  updateVersion = typeof version==='string' && /^\d+(?:\.\d+){2,3}$/.test(version) ? version : null;
+  updateAction();
+});
 on('signedIn', state=>dev.signedIn ? refresh() : initialize(state));
 on('notice',text=>{if (!dev.signedIn){dev.signingIn=false;paintCurrent();}notice(text);});
 on('active',active=>{hostActive=active;if (active)refresh();});

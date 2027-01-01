@@ -67,6 +67,7 @@ jobs:
           dotnet publish src/Destructor.Api -c Release -r linux-x64 --self-contained true --no-restore \
             -p:DebugType=None -p:DebugSymbols=false -o "$RUNNER_TEMP/server"
           dotnet publish clients/windows -c Release -r win-x64 --self-contained true --no-restore \
+            -p:Version="0.1.$GITHUB_RUN_NUMBER.$GITHUB_RUN_ATTEMPT" \
             -p:DebugType=None -p:DebugSymbols=false -o "$RUNNER_TEMP/windows"
       - name: Build and check the release APK
         working-directory: clients/android
@@ -90,7 +91,7 @@ jobs:
           curl --proto '=https' --proto-redir '=https' -fsSL --retry 3 --max-time 100 \
             'https://msedge.sf.dl.delivery.mp.microsoft.com/filestreamingservice/files/63f5c9e2-3ccf-47c3-88cc-36a62477a1c5/MicrosoftEdgeWebview2Setup.exe' \
             -o "$RUNNER_TEMP/MicrosoftEdgeWebview2Setup.exe"
-      - name: Validate the complete release set
+      - name: Assemble the three packages
         run: |
           apk=clients/android/app/build/outputs/apk/release/app-release-unsigned.apk
           if [[ "$GITHUB_REF" == refs/heads/main && "$GITHUB_EVENT_NAME" != pull_request ]]; then
@@ -99,7 +100,21 @@ jobs:
           python3 scripts/package-release.py "$RUNNER_TEMP/server" "$RUNNER_TEMP/windows" "$apk" \
             "$RUNNER_TEMP/MicrosoftEdgeWebview2Setup.exe" "0.1.$GITHUB_RUN_NUMBER.$GITHUB_RUN_ATTEMPT" \
             "$RUNNER_TEMP/release.tar"
-          python3 scripts/check-release.py "$RUNNER_TEMP/release.tar"
+      - name: Sign the update description for distribution
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        env:
+          DESTRUCTOR_UPDATE_KEY: ${{ secrets.DESTRUCTOR_UPDATE_KEY }}
+        run: |
+          python3 scripts/sign-updates.py "$RUNNER_TEMP/release.tar" "0.1.$GITHUB_RUN_NUMBER.$GITHUB_RUN_ATTEMPT"
+      - name: Validate the complete release set
+        run: |
+          key=clients/ui/update-key.pub
+          if [[ "$GITHUB_REF" != refs/heads/main || "$GITHUB_EVENT_NAME" == pull_request ]]; then
+            key="$RUNNER_TEMP/test.pub"
+            python3 scripts/sign-updates.py "$RUNNER_TEMP/release.tar" "0.1.$GITHUB_RUN_NUMBER.$GITHUB_RUN_ATTEMPT" \
+              --test-public-key "$key"
+          fi
+          python3 scripts/check-release.py "$RUNNER_TEMP/release.tar" "$key"
       - name: Deliver directly to the owner's server
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         env:

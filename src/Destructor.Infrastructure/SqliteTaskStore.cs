@@ -9,7 +9,10 @@ namespace Destructor.Infrastructure;
 public sealed class SqliteTaskStore(SqliteDatabase database, ExternalAccount account) : ITaskStore
 {
     private const string SelectTask = """
-        SELECT id, title, notes, list, position, created_at, updated_at, completed_at, icon FROM tasks
+        SELECT id, title, notes, list, position, created_at, updated_at, completed_at,
+            CASE WHEN icon = 'None' THEN COALESCE((SELECT name FROM task_icons WHERE task_id = tasks.id), icon)
+                 ELSE icon END
+        FROM tasks
         WHERE board_id = $board
         """;
 
@@ -195,7 +198,9 @@ public sealed class SqliteTaskStore(SqliteDatabase database, ExternalAccount acc
             if (previous is null)
                 command.Parameters.AddWithValue("$created", WriteTime(current.CreatedAt));
             command.Parameters.AddWithValue("$title", current.Text.Title);
-            command.Parameters.AddWithValue("$icon", current.Icon.ToString());
+            // A rollback shows an ordinary completion circle for icons beyond the original palette.
+            var fallback = IsExtended(current.Icon) ? TaskIcon.None : current.Icon;
+            command.Parameters.AddWithValue("$icon", fallback.ToString());
             command.Parameters.AddWithValue("$notes", (object?)current.Text.Notes ?? DBNull.Value);
             command.Parameters.AddWithValue("$list", current.List.ToString());
             command.Parameters.AddWithValue("$position", (object?)current.Position ?? DBNull.Value);
@@ -206,5 +211,26 @@ public sealed class SqliteTaskStore(SqliteDatabase database, ExternalAccount acc
 
         if (command.ExecuteNonQuery() != 1)
             throw new InvalidOperationException("Не удалось сохранить изменение задачи.");
+
+        if (current != null && previous?.Icon != current.Icon)
+            WriteExtendedIcon(command, current);
+    }
+
+    private static bool IsExtended(TaskIcon icon) => icon > TaskIcon.Sail;
+
+    private static void WriteExtendedIcon(SqliteCommand command, TaskItem item)
+    {
+        command.Parameters.Clear();
+        command.Parameters.AddWithValue("$id", item.Id.ToString("D"));
+        if (IsExtended(item.Icon))
+        {
+            command.CommandText = """
+                INSERT INTO task_icons(task_id, name) VALUES($id, $name)
+                ON CONFLICT(task_id) DO UPDATE SET name = excluded.name;
+                """;
+            command.Parameters.AddWithValue("$name", item.Icon.ToString());
+        }
+        else command.CommandText = "DELETE FROM task_icons WHERE task_id = $id;";
+        command.ExecuteNonQuery();
     }
 }

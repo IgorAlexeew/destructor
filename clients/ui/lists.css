@@ -28,10 +28,6 @@
 .row .task-text{padding:9px 0}
 .row .handle{margin-right:-8px}
 .history .task-name{text-decoration:line-through;color:#b5c1bb}
-.footer{display:flex;flex:none;align-items:center;justify-content:space-between;border-top:1px solid var(--hair);padding:3px calc(var(--pad) - 6px);min-height:56px}
-.footer .old{gap:9px;color:#bac4be;border-radius:8px;min-height:40px;padding:0 7px;font:620 13px/1.15 var(--type);letter-spacing:-.018em}
-.footer .old:hover{color:var(--fg);background:#ffffff0a}
-.footer .old svg{width:17px;height:17px}
 .done-flash{animation:land 1.5s ease}
 @keyframes land{0%,30%{box-shadow:0 0 0 2px var(--ember) inset;border-radius:10px}100%{box-shadow:0 0 0 2px transparent inset;border-radius:10px}}
 .blank{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:15px;font-size:17px;font-weight:700;text-align:center;padding:24px;color:#d9dfd9}
@@ -41,11 +37,10 @@
  .surface .hero{padding:16px;min-height:184px}.hero .print{width:68%}
  .hero .task-text{max-width:76%}.hero .task-note{width:119px;font-size:12px}
  .feed h2{margin-top:15px}.row{gap:7px}.task-name{font-size:14px}
- .footer .old{font-size:12px;gap:6px}
 }
 @container(max-width:300px){
  .mast .total{display:none}
- .footer .old{padding-inline:4px}.network{gap:6px}.network time{font-size:11px}
+ .network{gap:6px}.network time{font-size:11px}
 }
 
 /* Illustrated tasks. */
@@ -65,11 +60,6 @@
 .row .task-name{font-size:15px}
 .row .copy-part:hover .task-name{color:#fff}
 .row .handle{margin-right:-5px}
-.footer{min-height:56px;padding:3px calc(var(--pad) - 7px)}
-.footer .actions{margin-right:5px;gap:5px}
-.footer button.add{width:35px;height:35px;margin-right:5px}
-.glass .footer .actions{margin-right:3px}
-.glass .footer .add{margin:0;width:39px;height:39px}
 .pile.feed,.history.feed{padding:0 var(--pad) 8px;gap:0}
 .pile .row{min-height:67px}
 .pile .task-note{font-size:13px}
@@ -92,7 +82,6 @@
   .row{gap:4px}.row .copy-part{gap:6px}.row .task-name{font-size:13px}
   .row .emblem{width:18px;height:18px}.row .handle{width:36px}
   .remind b{font-size:12px}.remind>.remind-title{font-size:11px}
-  .footer .actions{gap:2px;margin-right:0}
 }
 /* The highlighted row follows the grip, never the task title. */
 .dragging,.dragging .handle,.dragging .destination{user-select:none;cursor:grabbing!important}
@@ -139,29 +128,21 @@
 .feed h2:has(+.retiring:last-child){opacity:.42}
 .snack{display:flex;align-items:center;justify-content:center;border-radius:24px;min-height:44px;color:#eef3ec;background:#1a2928fa;box-shadow:0 6px 21px -5px #06151885;gap:12px;padding:0 4px 0 15px;position:absolute;margin:0;font-size:12px;max-width:calc(100% - 24px);z-index:5;white-space:nowrap;animation:notify .23s ease-out}
 .snack>span{min-width:0;white-space:normal;line-height:1.32;text-box:normal;text-align:center;text-wrap:balance}
-.snack button{flex:none;color:#ffb589;margin:0;padding:0 10px;gap:6px;min-height:44px;border-radius:22px;font-size:13px;font-weight:720}
+.snack button{flex:none;color:#ffb589;margin:0;padding:0 12px 0 10px;gap:7px;min-height:44px;border-radius:22px;font-size:13px;font-weight:720}
 .snack button:hover{background:#ffbb830d}
 .snack button svg{width:16px;height:16px;stroke-width:2}
-.footer .snack{position:static;background:none;box-shadow:none;padding:0;gap:5px;margin:0 auto;min-width:0;flex-shrink:1}
-.footer .snack button{padding:0 7px}
-.footer:has(.snack) .old{flex:none;width:36px;padding:0}
-.footer:has(.snack) .actions{margin-left:9px}
-@container(max-width:300px){.footer:has(.snack) .actions{margin-left:2px}}
 .android .space>.snack{left:50%;translate:-50% 0;width:max-content}
 
 /* Keep undo in the header, clear of the list at every scroll position. */
-.android .space>.snack{top:5px;max-width:calc(100% - 112px)}
+.android .space>.snack{top:8px;max-width:calc(100% - 128px)}
+.android .space>.snack>span{min-width:min-content}
 .space:has(>.snack) .mobile-head button{width:44px;padding:0}
-.space:has(>.snack) .mobile-head .ink,.footer:has(.snack) .old .ink{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.space:has(>.snack) .mobile-head .ink{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 @keyframes notify{from{transform:translateY(5px);opacity:0}}
-@container(max-width:385px){
-  .footer .snack>span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
-}
-@container(max-width:324px){
+@container(max-width:357px){
   .android .space>.snack>span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
   .android .space>.snack{padding-inline:6px}
 }
-@container(max-width:300px){.footer .snack button{padding-inline:3px}.footer:has(.snack) .old{width:30px}}
 /* The left and right sides of a card share two rows. The grip belongs to
    the kicker. The completion control sits opposite the entire task copy. */
 .scene .surface .hero{
@@ -219,24 +200,58 @@
 .remind .remind-title{gap:8px;font-size:12px}
 .remind b{letter-spacing:0;line-height:1.45;position:relative;top:-.075em}
 .feed.history h2{margin-top:4px}
-.footer{min-height:62px;padding:6px calc(var(--pad) - 6px)}
-.footer .old{gap:10px;padding:0 6px;letter-spacing:0;min-height:44px}
-.footer .old svg{width:18px;height:18px}
-.footer .actions{gap:6px;margin-right:0}
-.footer .actions .icon{width:36px;height:36px}
-.footer .actions .add{margin-right:6px}
+/* History, undo and the three window controls share a single centre line. */
+.footer{display:flex;flex:none;align-items:center;gap:12px;border-top:1px solid var(--hair);
+  padding:11px 16px;min-height:65px}
+.footer .old,.footer .snack button{flex:none;min-height:40px;padding:0 15px 0 13px;
+  gap:9px;border-radius:12px;letter-spacing:0;font:650 13px/1.3 var(--type)}
+.footer .old{color:#c1cbc6}
+.footer .old:hover{color:var(--fg);background:#ffffff0d}
+.footer .old svg,.footer .snack button svg{width:18px;height:18px;stroke-width:1.9}
+.footer .actions{gap:6px;margin:0 0 0 auto;flex:none}
+.footer .actions .icon{width:38px;height:38px;margin:0}
+.footer .actions .add{margin-right:2px}
+.footer .icon[data-do=pin] svg{width:20px;height:20px}
+.footer .icon[data-do=pin][aria-pressed=true] path{fill:#ff945d36}
+.footer .snack{position:static;background:none;box-shadow:none;padding:0;gap:14px;min-height:40px;
+  color:#c1cbc6;font-size:12px;margin:0;min-width:0}
+.footer .snack button{color:#ffb589;background:#ff98500d}
+.footer .snack button:hover{background:#ff985020}
+.footer .snack>span{min-width:min-content;overflow-wrap:normal}
+/* Keep the history icon and the three actions stationary while undo is available. */
+.footer:has(.snack) .old{width:44px;padding:0}
+.footer:has(.snack) .old .ink{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+@container(max-width:443px){
+  .footer{gap:10px;padding-inline:14px}
+  .footer .actions{gap:4px}
+  .footer:has(.snack){gap:7px}
+  .footer .snack button{padding-inline:11px 13px}
+  .footer .snack{gap:12px}
+}
+@container(max-width:411px){
+  .footer .snack>span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+}
 @container(max-width:365px){
   .space{--word-gap:8px}
   .feed .row .task-name,.android .feed .row .task-name{font-size:14.5px}
   .pile .remind,.android .pile .remind{padding-inline:12px;gap:10px}
   .remind .remind-title{font-size:11.5px}
-  .footer .actions{gap:4px}
+  .footer{gap:8px;padding-inline:12px}
+  .footer .old{font-size:12px}
+  .footer .actions .icon{width:36px;height:36px}
+}
+@container(max-width:319px){
+  .footer .snack button svg{display:none}
+  .footer .snack button{padding-inline:12px}
+  .footer .actions{gap:2px}
+  .footer .old{gap:7px;padding-inline:10px}
+  .footer:has(.snack) .old{width:38px}
 }
 @container(max-width:305px){
   .space{--word-gap:6px}
   .feed .row .task-name,.android .feed .row .task-name{font-size:14px}
   .feed .row .task-note,.android .feed .row .task-note{font-size:12px}
-  .footer .actions{gap:2px}.footer .actions .icon{width:32px;height:32px}
+  .footer .actions .icon{width:32px;height:32px}
   .footer .actions .add{margin-right:2px}
   .scene .network{gap:8px;font-size:11px}
   .network time{font-size:10.5px;gap:3px}
@@ -254,7 +269,7 @@
 .ghost.lead .kicker{color:#594535}
 .ghost.lead .seal{color:var(--ink)}
 .ghost.lead .task-text{line-height:1.2}
-.desktop .drag-tip{height:62px}
+.desktop .drag-tip{height:65px}
 .desktop .ghost+.row:before{display:none}
 .android .drag-tip{padding-inline:var(--pad)}
 .held{letter-spacing:0;text-shadow:none}

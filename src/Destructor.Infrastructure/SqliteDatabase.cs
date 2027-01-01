@@ -77,6 +77,15 @@ public sealed class SqliteDatabase(string file)
             command.ExecuteNonQuery();
         }
 
+        // Optional additions keep schema 4 readable by the preceding API on rollback.
+        // That API parses tasks.icon as a closed enum and cannot read newer names.
+        command.CommandText = """
+            CREATE TABLE IF NOT EXISTS task_icons (
+                task_id TEXT PRIMARY KEY REFERENCES tasks(id) ON DELETE CASCADE,
+                name TEXT NOT NULL
+            ) STRICT;
+            """;
+        command.ExecuteNonQuery();
         transaction.Commit();
     }
 

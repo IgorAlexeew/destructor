@@ -8,15 +8,23 @@ internal sealed class PanelWindow : Form
     private readonly WebView2 browser = new() { Dock = DockStyle.Fill, DefaultBackgroundColor = Color.FromArgb(24, 30, 30) };
     private readonly System.Windows.Forms.Timer timer = new() { Interval = 60 };
     private readonly EdgeTrigger edge = new();
+    private readonly PanelMotion motion = new();
+    private readonly EdgeMarkers? markers;
+    private PanelPlacement placement;
+    private string? monitor;
+    private long nextPositionCheck;
+    private bool automaticClose;
     private readonly NotifyIcon tray;
     private readonly Device device;
     private readonly LocalPage page;
+    private readonly WindowsUpdates? updates;
     private bool hover;
     private bool exiting;
 
-    public PanelWindow(Device device, StartupRegistration startup)
+    public PanelWindow(Device device, StartupRegistration startup, EdgeMarkers? markers = null, string? profile = null)
     {
         this.device = device;
+        this.markers = markers;
         Text = "Destructor";
         AutoScaleMode = AutoScaleMode.None;
         FormBorderStyle = FormBorderStyle.None;
@@ -34,11 +42,21 @@ internal sealed class PanelWindow : Form
             Reveal();
             page.Notify("account");
         });
+        if (profile != null)
+        {
+            updates = new WindowsUpdates(profile, page.Notify, ExitFromTray);
+            page.InstallUpdate = updates.InstallAsync;
+            menu.Items.Add("Проверить обновления", null, (_, _) =>
+            {
+                Reveal();
+                updates.Check(true);
+            });
+        }
         var launch = new StartupMenuItem(startup);
         menu.Opening += (_, _) => launch.ReadState();
         menu.Items.Add(launch);
         menu.Items.Add(new ToolStripSeparator());
-        menu.Items.Add("Выйти из приложения", null, (_, _) => { exiting = true; Close(); });
+        menu.Items.Add("Выйти из приложения", null, (_, _) => ExitFromTray());
         tray = new NotifyIcon
         {
             Text = Text,
@@ -56,6 +74,12 @@ internal sealed class PanelWindow : Form
         };
     }
 
+    private void ExitFromTray()
+    {
+        exiting = true;
+        Close();
+    }
+
     protected override bool ShowWithoutActivation => hover;
 
     protected override void OnHandleCreated(EventArgs e)
@@ -71,13 +95,16 @@ internal sealed class PanelWindow : Form
     public async Task InitializeAsync(string? initial)
     {
         PositionAt(Cursor.Position);
-        if (initial != "--tray") Reveal();
         await page.StartAsync();
         await page.Ready.WaitAsync(TimeSpan.FromSeconds(25));
-        if (initial != null && initial != "--tray")
-            await ReceiveAsync(initial);
-        if (!Visible) page.Notify("active", false);
+        if (initial != "--tray") await ReceiveAsync(initial ?? "");
+        if (!Visible)
+        {
+            page.Notify("active", false);
+            markers?.Refresh(Environment.TickCount64);
+        }
         timer.Start();
+        updates?.Check(false);
     }
 
     public async Task ReceiveAsync(string activation)
@@ -93,56 +120,97 @@ internal sealed class PanelWindow : Form
     {
         var cursor = Cursor.Position;
         var now = Environment.TickCount64;
-        if (Visible)
+        var interacting = Control.MouseButtons != MouseButtons.None || tray.ContextMenuStrip!.Visible;
+        if (!Visible)
         {
-            if (edge.ShouldHide(Bounds.Contains(cursor), device.Pinned || device.Hold ||
-                Control.MouseButtons != MouseButtons.None || tray.ContextMenuStrip!.Visible, now))
-                Conceal();
-            return;
+            if (markers == null) return;
+            markers.Refresh(now);
+            var screen = Screen.FromPoint(cursor).DeviceName;
+            if (screen != monitor) edge.ShouldShow(false, now);
+            monitor = screen;
+            var hit = !interacting && markers.Contains(screen, cursor);
+            if (edge.ShouldShow(hit, now)) Reveal(true);
+            else markers.Highlight(screen, edge.Progress(now));
         }
-
-        var work = Screen.FromPoint(cursor).WorkingArea;
-        if (edge.ShouldShow(Control.MouseButtons == MouseButtons.None &&
-            EdgeTrigger.Contains(work, cursor, ScaleAt(cursor)), now))
-            Reveal(true);
+        else
+        {
+            if (now >= nextPositionCheck && !motion.Moving)
+            {
+                nextPositionCheck = now + 1000;
+                var screen = Screen.FromRectangle(placement.Bounds);
+                var work = screen.WorkingArea;
+                var layout = PanelPlacement.At(work, PanelPlacement.ScaleAt(work.Location));
+                if (layout != placement || Bounds != layout.Bounds)
+                {
+                    placement = layout;
+                    Bounds = placement.Bounds;
+                }
+            }
+            var inside = placement.Contains(cursor);
+            var hold = interacting || device.Pinned || device.Hold || updates?.Installing == true;
+            if (motion.Opening && edge.ShouldHide(inside, hold, now))
+                Conceal(automatic: true);
+            else if (!motion.Opening && automaticClose && (inside || hold))
+                Reveal(true);
+            if (motion.Moving) RenderMotion(now);
+        }
+        timer.Interval = motion.Moving || edge.Waiting ? 16 : 60;
     }
 
     private void Reveal(bool byHover = false)
     {
         if (IsDisposed) return;
         hover = byHover;
+        automaticClose = false;
         edge.Opened(byHover);
-        if (!Visible)
+        if (!Visible || !motion.Opening)
         {
-            PositionAt(Cursor.Position);
-            Show();
-            page.Notify("active", true);
+            markers?.Hide();
+            var now = Environment.TickCount64;
+            motion.Begin(true, now, PanelMotion.AnimationsEnabled);
+            if (!Visible) PositionAt(Cursor.Position);
+            RenderMotion(now);
+            if (!Visible)
+            {
+                Show();
+                page.Notify("active", true);
+            }
+            timer.Interval = 16;
         }
         if (!byHover) Activate();
     }
 
-    private void Conceal()
+    private void Conceal() => Conceal(automatic: false);
+
+    private void Conceal(bool automatic)
     {
         if (!Visible) return;
-        page.Notify("active", false);
-        Hide();
+        automaticClose = automatic;
+        var now = Environment.TickCount64;
+        motion.Begin(false, now, PanelMotion.AnimationsEnabled);
+        timer.Interval = 16;
+        RenderMotion(now);
+    }
+
+    private void RenderMotion(long now)
+    {
+        motion.Advance(now);
+        if (!motion.Opening && !motion.Moving)
+        {
+            Hide();
+            page.Notify("active", false);
+            markers?.Refresh(now);
+            return;
+        }
+        // Move only within the outer margin, without resizing or reflowing WebView2.
+        Left = placement.LeftAt(motion.Progress);
+        Opacity = Math.Max(.01, motion.Progress);
     }
 
     private void PositionAt(Point point)
     {
-        var work = Screen.FromPoint(point).WorkingArea;
-        var scale = ScaleAt(point);
-        int Px(int units) => (int)Math.Round(units * scale);
-        var gap = Px(12);
-        var width = Math.Min(Px(414), work.Width - gap * 2);
-        var height = Math.Min(Px(684), work.Height - gap * 2);
-        Bounds = new Rectangle(work.Right - gap - width, work.Top + (work.Height - height) / 2, width, height);
-    }
-
-    private static double ScaleAt(Point cursor)
-    {
-        var monitor = MonitorFromPoint(cursor, 2);
-        return GetDpiForMonitor(monitor, 0, out var dpi, out _) == 0 ? dpi / 96d : 1;
+        placement = PanelPlacement.At(Screen.FromPoint(point).WorkingArea, PanelPlacement.ScaleAt(point));
+        Bounds = placement.Bounds;
     }
 
     protected override void Dispose(bool disposing)
@@ -150,6 +218,8 @@ internal sealed class PanelWindow : Form
         if (disposing)
         {
             timer.Dispose();
+            markers?.Dispose();
+            updates?.Dispose();
             tray.Visible = false;
             tray.ContextMenuStrip?.Dispose();
             tray.Icon?.Dispose();
@@ -157,12 +227,6 @@ internal sealed class PanelWindow : Form
         }
         base.Dispose(disposing);
     }
-
-    [DllImport("user32.dll")]
-    private static extern IntPtr MonitorFromPoint(Point pt, uint flags);
-
-    [DllImport("shcore.dll")]
-    private static extern int GetDpiForMonitor(IntPtr monitor, int type, out uint x, out uint y);
 
     [DllImport("dwmapi.dll")]
     private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attribute, in int value, int size);

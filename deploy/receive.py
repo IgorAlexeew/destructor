@@ -16,12 +16,12 @@ import time
 from http.client import HTTPException
 from urllib.request import ProxyHandler, build_opener
 
-from destructor_downloads import ANDROID, WINDOWS, clients_for, publish
+from destructor_downloads import ANDROID, WINDOWS, UPDATES, clients_for, publish, verify_updates
 
 BASE = Path("/opt/destructor")
 SITE = Path("/srv/destructor")
 BUNDLE = "destructor-linux-x64.tar.gz"
-PACKAGES = (BUNDLE, WINDOWS, ANDROID)
+PACKAGES = (BUNDLE, WINDOWS, ANDROID, UPDATES)
 RELEASE_ID = re.compile(r"[0-9a-f]{40}-[1-9][0-9]{0,19}-[1-9][0-9]{0,5}")
 CONFIG = "appsettings.Production.json"
 MAX_UPLOAD = 250 * 1024 * 1024
@@ -55,7 +55,7 @@ def split_packages(archive, directory):
             raise ValueError("Invalid Windows installer")
 
 
-def store(base, release, expected, stream):
+def store(base, release, expected, stream, site):
     if not re.fullmatch(r"[a-f0-9]{64}", expected):
         raise ValueError("Invalid checksum")
     folder = base / "artifacts"
@@ -77,6 +77,7 @@ def store(base, release, expected, stream):
             raise ValueError("Upload checksum mismatch")
         split_packages(archive, staging)
         archive.unlink()
+        verify_updates(staging, site)
         (staging / "SHA256SUMS").write_text(checksums(staging), encoding="ascii")
         staging.rename(target)
     finally:
@@ -213,7 +214,7 @@ def receive(command, stream, base, site):
     with (base / ".delivery.lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
         if action == "store" and len(args) == 1:
-            store(base, release, args[0], stream)
+            store(base, release, args[0], stream, site)
         elif action == "activate" and not args:
             activate(base, release, settings(release, stream), site)
         else:

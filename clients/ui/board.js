@@ -1,6 +1,6 @@
 // Lists are always ordered. Positions only exist at the HTTP boundary.
 export const lists = ['main', 'pile', 'history'];
-export const iconNames = ['none','document','camera','package','coffee','light','auto','mail','house','tools','book','pine','sail'];
+export { iconNames } from './icons.js';
 export const uuid = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
 
 export function emptyBoard() {

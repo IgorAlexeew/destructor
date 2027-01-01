@@ -56,12 +56,17 @@ svg{display:block;width:20px;height:20px;fill:none;stroke:currentColor;stroke-wi
 .icon:hover,.icon[aria-pressed=true]{color:var(--fg);background:#ffffff10}
 .icon[aria-pressed=true]{color:var(--ember)}
 .icon.add{background:var(--paper);color:var(--ink);margin-right:6px}
-.icon.add:hover{background:#fff;transform:translateY(-1px)}
+.icon.add:hover{background:#fff}
 .icon.add svg{width:20px;height:20px;stroke-width:2}
 /* Optical baselines. Text bounds keep accents and descenders free to paint. */
 .ink,.digits,.caps{display:block;white-space:nowrap;line-height:1.35}
-.ink,.icon-title h3{text-box:trim-both ex alphabetic}
-.caps,.digits{text-box:trim-both cap alphabetic}
+.ink,.icon-title h3,.caps,.digits{text-box:trim-both cap alphabetic}
+@supports (text-box:trim-both cap alphabetic){
+  /* Allow for descenders below the cap-height box in Russian actions. */
+  .confirm .commit .ink{position:relative;top:-.07em}
+  .kicker .caps{position:relative;top:.065em}
+  .kicker .brand{position:relative;top:-.55px}
+}
 .digits{font-variant-numeric:tabular-nums;letter-spacing:0}
 @supports not (text-box:trim-both ex alphabetic){
   .ink,.icon-title h3{position:relative;top:-.08em}
@@ -70,9 +75,9 @@ svg{display:block;width:20px;height:20px;fill:none;stroke:currentColor;stroke-wi
   .desktop .space{--pad:16px}
   .desktop .network{--pad:16px}
 }
-.scene .network{gap:11px;min-height:38px;letter-spacing:0}
+.scene .network{gap:11px;min-height:44px;letter-spacing:0}
 .network time{display:inline-flex;align-items:center;gap:4px;font-size:12px}
 .network .lamp{margin-inline:3px 1px}
-.network .retry{margin-right:-5px}
+.network .retry{width:34px;height:34px;margin-right:-7px}
 .network .retry svg{width:17px;height:17px}
 @media(prefers-reduced-motion:reduce){*,*::after,*::before{transition:none!important;animation:none!important;scroll-behavior:auto!important}}

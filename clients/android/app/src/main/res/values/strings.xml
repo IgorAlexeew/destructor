@@ -17,6 +17,7 @@
     <string name="login_cancelled">Вход отменён или время ожидания истекло.</string>
     <string name="expired">Сессия истекла. Войди снова.</string>
     <string name="unavailable">Не удалось открыть хранилище на устройстве.</string>
+    <string name="install_permission">Разреши установку из Destructor и вернись в приложение.</string>
     <!-- Only the launcher picker uses the example labels. Actual views receive data from TaskWidget. -->
     <string name="preview_count">05</string>
     <string name="preview_first">Согласовать смету</string>

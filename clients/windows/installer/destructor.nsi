@@ -7,6 +7,8 @@ SetCompressor /SOLID lzma
 !include "MUI2.nsh"
 !include "x64.nsh"
 !include "WinVer.nsh"
+!include "FileFunc.nsh"
+!include "WordFunc.nsh"
 !include "${REMOVE_LIST}"
 
 !define PRODUCT "$LOCALAPPDATA\Programs\Destructor"
@@ -33,11 +35,11 @@ VIAddVersionKey "ProductVersion" "${VERSION}"
 !define MUI_WELCOMEFINISHPAGE_BITMAP "wizard.bmp"
 !define MUI_WELCOMEFINISHPAGE_BITMAP_STRETCH "AspectFitHeight"
 !define MUI_WELCOMEPAGE_TITLE "Установка Destructor"
-!define MUI_WELCOMEPAGE_TEXT "Destructor установится для твоей учётной записи Windows. Открыть список задач можно из меню «Пуск» или у правого края экрана.$\r$\n$\r$\nАвтозапуск изначально выключен. Включить его можно через значок в трее.$\r$\n$\r$\nПеред обновлением нажми правой кнопкой на значок Destructor в трее и выбери «Выйти из приложения»."
+!define MUI_WELCOMEPAGE_TEXT "Destructor установится для твоей учётной записи Windows. Если приложение уже установлено, новая версия заменит его. Задачи, вход и настройка автозапуска сохранятся.$\r$\n$\r$\nЕсли Destructor открыт, нажми правой кнопкой на его значок в трее и выбери «Выйти из приложения»."
 !insertmacro MUI_PAGE_WELCOME
 !insertmacro MUI_PAGE_INSTFILES
 !define MUI_FINISHPAGE_TITLE "Destructor установлен"
-!define MUI_FINISHPAGE_TEXT "Войди через Яндекс. Чтобы открыть задачи, задержи курсор посередине правого края экрана.$\r$\n$\r$\nДля автозапуска нажми правой кнопкой на значок в трее и выбери «Запускать при входе в Windows»."
+!define MUI_FINISHPAGE_TEXT "Чтобы открыть задачи, задержи курсор на оранжевой полоске посередине правого края экрана.$\r$\n$\r$\nДля автозапуска нажми правой кнопкой на значок в трее и выбери «Запускать при входе в Windows»."
 !define MUI_FINISHPAGE_RUN "${EXE}"
 !define MUI_FINISHPAGE_RUN_TEXT "Открыть Destructor"
 !insertmacro MUI_PAGE_FINISH
@@ -48,6 +50,9 @@ VIAddVersionKey "ProductVersion" "${VERSION}"
 
 Var stage
 Var previous
+Var updateEvent
+Var handedOff
+Var retries
 
 !macro Initialize
   SetShellVarContext current
@@ -69,6 +74,36 @@ Function .onInit
     Abort
   ${EndIf}
   !insertmacro Initialize
+  ${GetParameters} $0
+  ClearErrors
+  ${GetOptions} $0 "/UPDATE=" $1
+  ${IfNot} ${Errors}
+    SetSilent silent
+    StrLen $2 $1
+    ${If} $2 != 32
+    ${OrIfNot} ${FileExists} "${EXE}"
+      Abort
+    ${EndIf}
+    System::Call 'kernel32::OpenEventW(i 2, i 0, w "Local\Lucerna.Destructor.Update.$1") p .r0'
+    ${If} $0 == 0
+      Abort
+    ${EndIf}
+    StrCpy $updateEvent $0
+  ${EndIf}
+
+  ReadRegStr $0 HKCU "${UNINSTALL_KEY}" "DisplayVersion"
+  ${If} $0 != ""
+  ${AndIf} ${FileExists} "${EXE}"
+    ${VersionCompare} "$0" "${VERSION}" $1
+    ${If} $1 == 1
+      MessageBox MB_ICONSTOP "Уже установлена более новая версия Destructor." /SD IDOK
+      Abort
+    ${EndIf}
+    ${If} $updateEvent != ""
+    ${AndIf} $1 == 0
+      Abort
+    ${EndIf}
+  ${EndIf}
 FunctionEnd
 
 Function un.onInit
@@ -85,7 +120,12 @@ FunctionEnd
     FileClose $0
     Goto closed
   busy:
-    MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "Закрой Destructor через значок в трее и повтори попытку." /SD IDCANCEL IDRETRY retry
+    ${If} $retries > 0
+      IntOp $retries $retries - 1
+      Sleep 200
+      Goto retry
+    ${EndIf}
+    MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "Нажми правой кнопкой на значок Destructor в трее, выбери «Выйти из приложения» и повтори попытку." /SD IDCANCEL IDRETRY retry
     Abort
   closed:
 !macroend
@@ -125,7 +165,6 @@ Section "Destructor"
     MessageBox MB_ICONSTOP 'В папке "$INSTDIR\app" есть файлы, но отсутствует программа удаления Destructor. Перемести эту папку в другое место и повтори установку.' /SD IDOK
     Abort
   ${EndIf}
-  !insertmacro RequireClosed
   Call EnsureWebView
   CreateDirectory "$INSTDIR"
   ClearErrors
@@ -139,6 +178,18 @@ Section "Destructor"
   WriteUninstaller "$stage\Uninstall.exe"
   IfErrors failed
   SetOutPath "$INSTDIR"
+  ; Until this signal, an in-app update may fail without closing the user's window.
+  ${If} $updateEvent != ""
+    StrCpy $0 $updateEvent
+    System::Call 'kernel32::SetEvent(p r0) i .r1'
+    System::Call 'kernel32::CloseHandle(p r0)'
+    ${If} $1 == 0
+      Goto failed
+    ${EndIf}
+    StrCpy $handedOff 1
+    StrCpy $retries 75
+  ${EndIf}
+  !insertmacro RequireClosed
   ; Switch only after extraction succeeds, keeping the previous version for recovery.
   IfFileExists "$INSTDIR\app\*.*" 0 activate
   IfFileExists "$INSTDIR\app\Uninstall.exe" 0 failed
@@ -180,10 +231,21 @@ Section "Destructor"
   done:
 SectionEnd
 
+Function .onInstSuccess
+  ${If} $handedOff == 1
+    Exec '"${EXE}"'
+  ${EndIf}
+FunctionEnd
+
 Function .onInstFailed
   SetOutPath "$TEMP"
   ${If} $stage != ""
     !insertmacro RemoveApp "$stage"
+  ${EndIf}
+  ${If} $handedOff == 1
+  ${AndIf} ${FileExists} "${EXE}"
+    MessageBox MB_ICONEXCLAMATION "Не удалось заменить Destructor. Открываю прежнюю версию."
+    Exec '"${EXE}"'
   ${EndIf}
 FunctionEnd
 

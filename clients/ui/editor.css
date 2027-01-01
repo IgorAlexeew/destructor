@@ -19,7 +19,7 @@
 .editor .icon-title{flex:none;display:flex;justify-content:space-between;align-items:center;
   padding:17px 0;gap:12px;border-top:1px solid var(--hair);font-size:12px;font-weight:640}
 .icon-title h3{margin:0;color:#d5dbd5;font-size:13px;font-weight:630;line-height:1.4;letter-spacing:0}
-.icon-title button{color:var(--muted);gap:8px;letter-spacing:0;border-radius:6px;min-height:36px;padding:0 6px}
+.icon-title button{color:var(--muted);gap:8px;letter-spacing:0;border-radius:6px;min-height:36px;padding:0 12px}
 .icon-title button[aria-pressed=true]{color:var(--fg);background:#ffffff0b}
 .icon-title .emblem{width:18px;height:18px}
 .android .editor .icon-title button{min-height:44px}
@@ -29,12 +29,12 @@
 .palette .emblem{width:26px;height:26px;stroke-width:2.4}
 .palette button[aria-pressed=true]{color:#1b2926;background:var(--paper)}
 
-.confirm{display:flex;flex:none;gap:9px;padding:13px 0 17px}
+.confirm{display:flex;flex:none;gap:12px;padding:13px 0 17px}
 .confirm .minor,.confirm .commit{gap:10px;letter-spacing:0}
 .commit{color:var(--ink);background:var(--paper);border-radius:12px;font-size:15px;font-weight:750;
   min-height:48px;display:flex;flex:1}
 .confirm .commit svg{width:16px;height:16px;stroke-width:2.2}
-.confirm .commit .ink{font-kerning:normal;translate:0 -.4px}
+.confirm .commit .ink{font-kerning:normal}
 .confirm .minor{font-size:14px;color:#cad3cd;border-radius:12px;min-width:29%;font-weight:610;background:#ffffff09}
 @media(hover:hover){
   .palette button:not([aria-pressed=true]):hover{background:#37423e;transform:translateY(-1px)}
@@ -54,10 +54,46 @@
   .editor .icon-title{padding:14px 0}
 }
 @container(max-width:333px){
-  .palette{grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+  .palette{grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
 }
 @container(max-width:305px){
   .editor .icon-title{gap:7px}
   .icon-title h3{font-size:12px}
   .icon-title button{font-size:11px;gap:6px;padding:0 4px}
+}
+
+.more-icons{display:flex;align-items:center;justify-content:flex-start;gap:10px;flex:none;
+  padding:0 14px;min-height:46px;color:#d4ded7;font-size:13px;font-weight:650;border-radius:12px;
+  margin-top:5px;background:#ffffff08}
+.more-icons svg{width:18px;height:18px}
+.more-icons svg:first-child{color:var(--ember)}
+.more-icons span.digits{color:var(--muted);font-size:12px}
+.more-icons svg:last-child{margin-left:auto;color:var(--muted)}
+.more-icons:hover{background:#ffffff10}
+dialog.library[open]{display:flex;flex-direction:column;overflow:hidden;padding:0;
+  background:var(--bg);width:min(480px,calc(100% - 24px));height:min(780px,calc(100% - 36px));max-width:none;max-height:none}
+.library header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 16px}
+.library .icon{min-height:40px;width:40px;height:40px}
+.library .icon-search{display:flex;align-items:center;gap:12px;background:#ffffff0b;
+  min-height:46px;margin:0 16px 8px;padding:0 14px;border:1px solid transparent;border-radius:12px;color:var(--muted)}
+.library .icon-search:focus-within{border-color:var(--ember);color:var(--fg)}
+.icon-search svg{flex:none;width:18px;height:18px}
+.icon-search input{outline:none;flex:1;min-width:0;color:var(--fg);font-size:15px;caret-color:var(--ember);
+  user-select:text;-webkit-user-select:text}
+.icon-search input::placeholder{color:var(--muted)}
+.library .icon-groups{flex:1;overflow-y:auto;overscroll-behavior:contain;overflow-anchor:none;
+  padding:0 14px 20px 16px;container-type:inline-size;
+  mask-image:linear-gradient(transparent,#000 10px,#000 calc(100% - 14px),transparent)}
+.icon-groups h3{margin:19px 0 12px;font-size:14px;line-height:1.35;font-weight:660;letter-spacing:0;color:#d4ded7}
+.icon-groups .palette{gap:8px;padding-bottom:4px}
+.icon-groups .palette button{height:clamp(44px,14cqw,60px)}
+.icon-groups .palette .emblem{width:25px;height:25px}
+@container(max-width:311px){
+  .icon-groups .palette{grid-template-columns:repeat(4,minmax(0,1fr))}
+}
+@media(max-height:400px){
+  dialog.library[open]{height:calc(100% - 12px)}
+  .library header{padding-block:3px}
+  .library h2{font-size:18px}
+  .library .icon-search{min-height:40px;margin-bottom:0}
 }

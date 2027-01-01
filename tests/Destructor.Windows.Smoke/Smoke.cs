@@ -37,6 +37,7 @@ internal sealed class Smoke : Form
             try
             {
                 TestEdge();
+                await UpdateChecks.RunAsync(Path.Combine(folder.FullName, "Updates"));
                 await TestStartupAsync().WaitAsync(TimeSpan.FromSeconds(35));
                 await TestHostAsync().WaitAsync(TimeSpan.FromSeconds(55));
                 Console.WriteLine("WebView2, startup, login, storage, CRUD, undo, logout, account switching and activation checks passed.");
@@ -75,6 +76,35 @@ internal sealed class Smoke : Form
         var work = new Rectangle(-1920, 0, 1920, 1040);
         Require(EdgeTrigger.Contains(work, new Point(-3, 520), 1), "edge");
         Require(!EdgeTrigger.Contains(work, new Point(-3, 60), 1), "corner");
+        var zone = EdgeTrigger.Zone(work, 1.5);
+        var layout = PanelPlacement.At(work, 1.5);
+        Require(zone == new Rectangle(-6, 295, 6, 450) && layout.Contains(new Point(-1, 520))
+            && !layout.Contains(new Point(0, 520)), "DPI and the edge-to-panel corridor");
+        Require(layout.LeftAt(0) + layout.Bounds.Width == work.Right && layout.LeftAt(1) == layout.Bounds.Left,
+            "motion stays on its monitor");
+        var motion = new PanelMotion();
+        motion.Begin(true, 0, true);
+        motion.Advance(115);
+        Require(motion.Moving && motion.Progress == .5, "continuous reveal");
+        motion.Begin(false, 115, true);
+        motion.Advance(150);
+        var reversing = motion.Progress;
+        motion.Begin(true, 150, true);
+        Require(reversing is > 0 and < .5 && motion.Progress == reversing, "reverse in place");
+        motion.Advance(400);
+        Require(!motion.Moving && motion.Progress == 1, "settle");
+        motion.Begin(false, 500, false);
+        Require(!motion.Moving && motion.Progress == 0, "system animations disabled");
+        var testZone = EdgeTrigger.Zone(new Rectangle(-16000, -16000, 1920, 1080), 1.5);
+        using (var marker = new EdgeMarker { Bounds = testZone, TopMost = false })
+        {
+            marker.Show();
+            Require(marker.Bounds == testZone && !marker.ShowInTaskbar, "native marker matches the hit area");
+            marker.Highlight(.5);
+            using var bitmap = new Bitmap(marker.Width, marker.Height);
+            marker.DrawToBitmap(bitmap, marker.ClientRectangle);
+            Require(bitmap.GetPixel(3, 225).R > 210, "visible orange marker");
+        }
         var edge = new EdgeTrigger();
         Require(!edge.ShouldShow(true, 1) && edge.ShouldShow(true, 261), "dwell");
         edge.Opened(true);
@@ -139,23 +169,57 @@ internal sealed class Smoke : Form
         var raw = await LoginAsync(device, page);
         await WaitFor(".hero");
         await TakeScreenshotAsync("main");
+        await TestFooterAsync();
         await TestScrollingAsync();
         await ClickAsync("[data-list=pile]");
         await WaitFor(".feed.pile .row");
         await ClickAsync(".row .copy-part");
         await WaitFor(".editor .title");
         await TakeScreenshotAsync("edit");
+        var installs = new List<string>();
+        page.InstallUpdate = version => { installs.Add(version); return Task.CompletedTask; };
+        page.Notify("update", "0.1.5.1");
+        await Task.Delay(150);
+        Require(await Web.ExecuteScriptAsync("!document.querySelector('.update') && !!document.querySelector('.title').value") == "true",
+            "background download preserves the editor");
         await ClickAsync("[data-do=cancel]");
+        await WaitFor(".update:not(:disabled)");
+        await TakeScreenshotAsync("update");
+        Require(installs.Count == 0, "no automatic install");
+        await ClickAsync(".update");
+        await WaitFor("#root:not([inert]) .update:not(:disabled)");
+        Require(installs.SequenceEqual(["0.1.5.1"]), "install only the offered version after click");
+        page.Notify("update", null);
+        await WaitFor(".panel:not(:has(.update))");
         await ClickAsync("[data-list=main]");
         await ClickAsync("[data-do=new]");
         await WaitFor(".title");
         await Web.ExecuteScriptAsync("const title=document.querySelector('.title');" +
             "title.value='Проверить синхронизацию';title.dispatchEvent(new Event('input',{bubbles:true}))");
         await ClickAsync("[data-art=coffee]");
+        await ClickAsync("[data-do=icons]");
+        await WaitFor(".library[open]");
+        Require(await Web.ExecuteScriptAsync("document.querySelectorAll('.library [data-art]').length") == "180",
+            "the full icon library is available offline");
+        await TakeScreenshotAsync("icons");
+        await Web.ExecuteScriptAsync("""
+            (()=>{const box=document.querySelector('.library input');
+              box.value='стоматолог';box.dispatchEvent(new Event('input',{bubbles:true}))})()
+            """);
+        await WaitFor(".library [data-art=tooth]");
+        Require(await Web.ExecuteScriptAsync("""
+            (() => {
+                const input = document.querySelector('.library input');
+                const enter = new KeyboardEvent('keydown', {key:'Enter', bubbles:true, cancelable:true});
+                input.dispatchEvent(enter);
+                return enter.defaultPrevented && !document.querySelector('.library[open]');
+            })()
+            """) == "true", "Enter chooses the search result without reopening the catalogue");
+        await WaitFor(".editor .palette [data-art=tooth][aria-pressed=true]");
         await ClickAsync(".commit");
         await WaitFor(".snack");
         var latest = storage.Read<Snapshot>()!.Board.GetProperty("main").EnumerateArray().Last();
-        Require(latest.GetProperty("art").GetString() == "coffee", "write icon");
+        Require(latest.GetProperty("art").GetString() == "tooth", "write library icon");
         Require(latest.GetProperty("title").GetString() == "Проверить синхронизацию", "write title");
         await ClickAsync("[data-do=undo]");
         await WaitFor(".surface:not([inert]) .footer:not(:has(.snack))");
@@ -220,6 +284,70 @@ internal sealed class Smoke : Form
         await ClickAsync("button[value=yes]");
         await WaitFor(".login");
         Require(storage.Read<Session>() == null && storage.Read<Snapshot>() == null, "clear account");
+    }
+
+    private async Task TestFooterAsync()
+    {
+        var normal = ClientSize;
+        var zoom = browser.ZoomFactor;
+        try
+        {
+            foreach (var scale in new[] { 1, 1.25, 1.5, 1.75, 2 })
+            {
+                ClientSize = new Size((int)Math.Round(414 * scale), (int)(684 * scale));
+                browser.ZoomFactor = scale * 96 / DeviceDpi;
+                await Task.Delay(100);
+                var percent = (int)(scale * 100);
+                var ratio = double.Parse(await Web.ExecuteScriptAsync("devicePixelRatio"), System.Globalization.CultureInfo.InvariantCulture);
+                Require(Math.Abs(ratio - scale) < .02, $"WebView2 scale {percent}%");
+                await AssertFooterAsync(percent);
+                const string iconCenters = """
+                    [...document.querySelectorAll('.footer .old svg,.footer .actions svg')].map(icon=>{
+                        const {x,y,width,height} = icon.getBoundingClientRect();
+                        return [Math.round(x+width/2), Math.round(y+height/2)];
+                    })
+                    """;
+                var beforeUndo = await Web.ExecuteScriptAsync(iconCenters);
+                if (output != null) await TakeScreenshotAsync($"footer-{percent}");
+                // Use the real undo renderer without racing its five-second lifetime.
+                await Web.ExecuteScriptAsync("import('./view.js').then(view=>view.renderUndo('Перемещено'))");
+                await WaitFor(".footer .snack");
+                await Web.ExecuteScriptAsync("document.querySelector('.snack').getAnimations().forEach(a=>a.finish())");
+                if (output != null) await TakeScreenshotAsync($"undo-{percent}");
+                await AssertFooterAsync(percent);
+                Require(beforeUndo == await Web.ExecuteScriptAsync(iconCenters), $"Stationary footer icons at {percent}%");
+                await Web.ExecuteScriptAsync("document.querySelector('.snack').remove()");
+            }
+        }
+        finally
+        {
+            browser.ZoomFactor = zoom;
+            ClientSize = normal;
+        }
+    }
+
+    private async Task AssertFooterAsync(int percent)
+    {
+        Require(await Web.ExecuteScriptAsync("""
+            (() => {
+                const f = document.querySelector('.footer');
+                const box = e => e.getBoundingClientRect();
+                const buttons = [...f.querySelectorAll('button')].map(box);
+                const center = r => (r.top + r.bottom) / 2;
+                const ink = e => [...e.querySelectorAll('svg,.ink')].filter(n => box(n).width > 1);
+                const narrow = [...f.querySelectorAll('button')].some(b => {
+                    const content = ink(b);
+                    if (content.length < 2) return false;
+                    return box(content[0]).left - box(b).left < 10 || box(b).right - box(content.at(-1)).right < 10;
+                });
+                const message = f.querySelector('.snack > span');
+                const clear = !message || box(message).width < 2 ||
+                    box(f.querySelector('.snack button')).left - box(message).right >= 11;
+                return clear && !narrow && box(f).width >= f.scrollWidth - 1 &&
+                    buttons.every((r,i) => Math.abs(center(r)-center(box(f))) <= 1 &&
+                        (!i || r.left-buttons[i-1].right >= 3));
+            })()
+            """) == "true", $"Footer spacing at {percent}%");
     }
 
     private async Task TestScrollingAsync()

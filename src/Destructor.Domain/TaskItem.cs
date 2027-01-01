@@ -2,7 +2,24 @@ namespace Destructor.Domain;
 
 public enum TaskIcon
 {
-    None, Document, Camera, Package, Coffee, Light, Auto, Mail, House, Tools, Book, Pine, Sail
+    None, Document, Camera, Package, Coffee, Light, Auto, Mail, House, Tools, Book, Pine, Sail,
+    Briefcase, Clipboard, Folder, Meeting, Chart, Presentation, Printer, Stamp, Pen, Calendar,
+    Building, Phone, Chat, Video, Megaphone, Person, Contacts, Team, Handshake, Feedback,
+    Send, Bell, Key, Sofa, Bed, Bath, Clean, Laundry, Shirt, Hanger,
+    Trash, Plant, Lamp, Cart, Bag, Store, Card, Wallet, Money, Coins,
+    Piggy, Bank, Receipt, Tag, Meal, Pot, Bread, Carrot, Orange, Fish,
+    Pizza, Burger, Cake, Icecream, Wine, Gas, Tire, Garage, Battery, Steering,
+    Truck, Bus, Train, Bike, Motorcycle, Scooter, Plane, Luggage, Ticket, Map,
+    Location, Compass, Globe, Tent, Backpack, Umbrella, Boat, Heart, Doctor, Hospital,
+    Medicine, Aid, Tooth, Eye, Glasses, Pulse, Brain, Syringe, Thermometer, Barbell,
+    Run, Walk, Swim, Football, Basketball, Tennis, Volleyball, Boxing, Timer, Medal,
+    Trophy, Student, Notebook, Pencil, Paint, Brush, Calculator, Science, Language, Puzzle,
+    Target, Laptop, Desktop, Mobile, Keyboard, Mouse, Wifi, Cloud, Disk, Database,
+    Code, Bug, Lock, Image, Movie, Music, Headphones, Mic, Guitar, Game,
+    Tv, Balloon, Gift, Confetti, Mountain, Sun, Moon, Water, Snow, Leaf,
+    Flower, Tree, Seedling, Shovel, Recycle, Baby, Stroller, Toy, Cap, Dog,
+    Cat, Paw, Bone, Bird, Rabbit, Butterfly, Horse, Hammer, Screwdriver, Ruler,
+    Scissors, Gear, Plug, Bolt, Dropper, Ladder, Bucket, Pipe
 }
 
 public sealed record TaskItem

@@ -38,7 +38,7 @@ export async function call(op, value = {}) {
   return new Promise((resolve, reject) => {
     const timer = setTimeout(() => {
       if (pending.delete(id)) reject(new Error('timeout'));
-    }, 35000);
+    }, op === 'installUpdate' ? 135000 : 35000);
     pending.set(id, { resolve, reject, timer });
     send({ id, op, value });
   });

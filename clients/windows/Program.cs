@@ -29,7 +29,7 @@ internal static class Program
             using var device = new Device(new DeviceStorage(data),
                 new ApiConnection(new Uri("https://destructor.lucerna-studio.ru/api/v1/")), OpenBrowser);
             var startup = new StartupRegistration(Registry.CurrentUser, Application.ExecutablePath);
-            using var panel = new PanelWindow(device, startup);
+            using var panel = new PanelWindow(device, startup, new EdgeMarkers(), WindowsUpdates.IsInstalled ? data : null);
             using var shutdown = new CancellationTokenSource();
             _ = panel.Handle;
             panel.BeginInvoke(async () =>

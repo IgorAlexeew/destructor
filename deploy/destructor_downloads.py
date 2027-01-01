@@ -1,7 +1,9 @@
 """Build the download page and switch the two public clients as one release."""
 
-from base64 import b64encode
+from base64 import b64decode, b64encode
 import hashlib
+import json
+import subprocess
 from pathlib import Path
 import re
 import shutil
@@ -11,6 +13,42 @@ WINDOWS = "destructor-setup-x64.exe"
 LEGACY_WINDOWS = "destructor-windows-x64.zip"
 ANDROID = "destructor-android.apk"
 CLIENTS = (WINDOWS, ANDROID)
+UPDATES = "updates.json"
+
+
+def verify_updates(folder, site):
+    """Match both packages to the signed description before storage and activation."""
+    path = folder / UPDATES
+    if path.is_symlink() or not 1 <= path.stat().st_size <= 8192:
+        raise ValueError("Invalid update description")
+    try:
+        envelope = json.loads(path.read_bytes())
+        payload = b64decode(envelope["payload"], validate=True)
+        signature = b64decode(envelope["signature"], validate=True)
+        with tempfile.NamedTemporaryFile() as temp:
+            temp.write(signature)
+            temp.flush()
+            result = subprocess.run(["openssl", "dgst", "-sha256", "-verify", site / "update-key.pub",
+                                     "-signature", temp.name], input=payload, capture_output=True, timeout=10)
+        if result.returncode or len(signature) != 384:
+            raise ValueError("Invalid update signature")
+        manifest = json.loads(payload)
+        if manifest["format"] != 1:
+            raise ValueError("Unsupported update format")
+        for system, name in (("windows", WINDOWS), ("android", ANDROID)):
+            entry = manifest[system]
+            package = folder / name
+            with package.open("rb") as stream:
+                checksum = hashlib.file_digest(stream, "sha256").hexdigest()
+            if entry["size"] != package.stat().st_size or entry["sha256"] != checksum:
+                raise ValueError("Update does not match package")
+        major, minor, run, attempt = map(int, manifest["windows"]["version"].split("."))
+        code = run * 100 + attempt
+        if not (1 <= attempt < 100 and 1 <= run <= 65534 and manifest["android"]["versionCode"] == code
+                and manifest["android"]["version"] == f"{major}.{minor}.{code}"):
+            raise ValueError("Inconsistent client versions")
+    except (TypeError, KeyError) as error:
+        raise ValueError("Malformed update description") from error
 
 
 def clients_for(folder):
@@ -18,7 +56,8 @@ def clients_for(folder):
     windows = [name for name in (WINDOWS, LEGACY_WINDOWS) if (folder / name).is_file()]
     if len(windows) != 1:
         raise ValueError("Expected exactly one Windows package")
-    return windows[0], ANDROID
+    # The first releases predate signed update descriptions. Preserve their exact checksum order.
+    return (windows[0], ANDROID, UPDATES) if (folder / UPDATES).exists() else (windows[0], ANDROID)
 
 
 def template():
@@ -91,6 +130,8 @@ def publish(folder, site):
             if f"{checksum}  {name}" not in manifest:
                 raise ValueError("Client checksum mismatch")
             clients[name] = (target.stat().st_size, checksum)
+        if UPDATES in names:
+            verify_updates(staging, site)
         (staging / "index.html").write_text(render(page, folder.name, clients), encoding="utf-8")
         staging.chmod(0o750)
         pending.unlink(missing_ok=True)
