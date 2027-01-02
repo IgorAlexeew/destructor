@@ -5,14 +5,18 @@ import org.junit.Test;
 import static org.junit.Assert.*;
 
 public final class WidgetLayoutTest {
-    @Test public void resizingShowsWholeRowsInOrderWithoutGrowingPastTheLimit() {
+    @Test public void resizingFitsAllWholeRowsWithoutShrinkingTapTargets() {
         for (int width : new int[]{120, 148, 194, 195, 220, 260, 336, 600}) {
             for (float scale : new float[]{.85f, 1f, 1.3f, 1.6f, 2f}) {
                 int previous = 1;
-                for (int height = 116; height <= 980; height++) {
+                for (int height = 116; height <= 1400; height++) {
                     var layout = WidgetLayout.fit(width, height, scale, 100, 100, false);
-                    assertTrue(layout.rows() >= previous && layout.rows() <= WidgetLayout.LIMIT);
-                    assertTrue(layout.leadHeight() >= (layout.stacked() ? 90 : 52));
+                    int lead = layout.stacked() ? 90 : 50;
+                    int row = Math.max(44, Math.round(28 * scale));
+                    assertTrue(layout.rows() >= previous && layout.rows() <= WidgetLayout.maximumRows(height));
+                    assertTrue(layout.leadHeight() >= lead);
+                    // The next full task would require more height than the host allows.
+                    assertTrue(WidgetLayout.CHROME + lead + layout.rows() * row > height);
                     assertTrue(layout.rowHeight() >= 44 && layout.rowHeight() <= 64);
                     assertTrue(layout.surplus() >= 0);
                     assertEquals(height, WidgetLayout.CHROME + layout.leadHeight() + layout.surplus()
@@ -20,9 +24,20 @@ public final class WidgetLayoutTest {
                     assertTrue(layout.titleLines() >= 1 && layout.titleLines() <= 3);
                     previous = layout.rows();
                 }
-                assertEquals(WidgetLayout.LIMIT, previous);
+                assertTrue(previous > 12);
             }
         }
+    }
+
+    @Test public void usesExtraRoomOnShortAndFullHeightWidgets() {
+        assertEquals(3, WidgetLayout.fit(350, 245, 1, 25, 25, false).rows());
+        assertEquals(4, WidgetLayout.fit(350, 246, 1, 25, 25, false).rows());
+        assertEquals(6, WidgetLayout.fit(350, 350, 1, 25, 25, false).rows());
+        assertEquals(12, WidgetLayout.fit(350, 641, 1, 25, 25, false).rows());
+        assertEquals(13, WidgetLayout.fit(350, 642, 1, 25, 25, false).rows());
+        assertEquals(16, WidgetLayout.fit(350, 800, 1, 25, 25, false).rows());
+        assertEquals(3, WidgetLayout.fit(350, 800, 1, 3, 3, false).rows());
+        assertEquals(30, WidgetLayout.maximumRows(1400));
     }
 
     @Test public void adaptsToShapeAndAvailableTasks() {

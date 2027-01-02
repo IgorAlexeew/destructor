@@ -1,4 +1,5 @@
 import { call, on } from './platform.js';
+import { pageSize } from './task-api.js';
 import { northArt } from './artwork.js';
 
 export function widgetPreview(paper) {
@@ -48,7 +49,7 @@ export function bindWidgetPreview(dialog, dev, draft) {
       const tasks = dev.board.main;
       const result = await call('widgetPreview', {
         theme:draft.theme, size, offline:dev.offline, loaded:dev.board.revision !== null, count:tasks.length,
-        items:tasks.slice(0, 12).map(({title, art}) => ({title, art}))
+        items:tasks.slice(0, pageSize).map(({title, art}) => ({title, art}))
       });
       if (!dialog.open || pending) return;
       const pictures = await Promise.all([image(result.background), image(result.content)]);

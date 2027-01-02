@@ -138,10 +138,22 @@ final class Device {
         showCachedWidget(preferences.getBoolean("widgetOffline", false));
     }
 
+    // Older versions only saved three rows. When offline, a matching board
+    // can fill a larger widget without undoing a more recent widget action.
+    private JSONObject cachedPreview(JSONObject account) throws Exception {
+        JSONObject preview = readCache("preview", account);
+        if (preview != null && preview.getJSONArray("items").length() >=
+                Math.min(preview.getInt("count"), WidgetSizes.cacheSize(app))) return preview;
+        JSONObject board = readCache("board", account);
+        if (board == null || preview != null && board.getLong("revision") < preview.getLong("revision"))
+            return preview;
+        return WidgetPreview.fromBoard(board);
+    }
+
     private void showCachedWidget(boolean offline) {
         try {
             JSONObject account = session();
-            renderWidget(account != null ? readCache("preview", account) : null, account != null, offline);
+            renderWidget(account != null ? cachedPreview(account) : null, account != null, offline);
         } catch (Exception unavailable) {
             renderWidget(null, false, true);
         }
@@ -154,7 +166,7 @@ final class Device {
                 renderWidget(null, false, false);
                 return;
             }
-            Api.Result response = Api.top(account);
+            Api.Result response = Api.top(account, WidgetSizes.cacheSize(app));
             if (response.status == 401) clear();
             else if (response.status == 200) savePreview(account, WidgetPreview.fromResponse(response.data));
             else showCachedWidget(true);

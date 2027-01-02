@@ -12,6 +12,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.UUID;
 
 final class Api {
+    static final int PAGE_SIZE = 100;
     private static final String ITEM = "tasks/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}";
 
     static final class Result {
@@ -33,7 +34,7 @@ final class Api {
     private static boolean allowed(String method, String path) {
         if (path.length() > 150) return false;
         return switch (method) {
-            case "GET" -> path.matches("tasks\\?view=(required|pile|completed)&offset=[0-9]+&limit=100");
+            case "GET" -> path.matches("tasks\\?view=(required|pile|completed)&offset=[0-9]+&limit=" + PAGE_SIZE);
             case "POST" -> path.equals("tasks") ||
                     path.matches(ITEM + "/(complete|reopen(\\?position=[1-9][0-9]*)?)");
             case "PUT" -> path.matches(ITEM + "(/placement)?");
@@ -60,8 +61,8 @@ final class Api {
         return send(session, method, path, revision, args.optJSONObject("body"), 12000);
     }
 
-    static Result top(JSONObject session) throws Exception {
-        return send(session, "GET", "tasks?view=required&offset=0&limit=" + WidgetLayout.LIMIT, null, null, 7000);
+    static Result top(JSONObject session, int limit) throws Exception {
+        return send(session, "GET", "tasks?view=required&offset=0&limit=" + limit, null, null, 7000);
     }
 
     static Result complete(JSONObject session, String id, long revision) throws Exception {

@@ -1,7 +1,7 @@
 import { emptyBoard, lists, uuid, iconNames } from './board.js';
 
 const wire = { main:'required', pile:'pile', history:'completed' };
-const pageSize = 100;
+export const pageSize = 100;
 
 export class ApiError extends Error {
   constructor(status, code) {

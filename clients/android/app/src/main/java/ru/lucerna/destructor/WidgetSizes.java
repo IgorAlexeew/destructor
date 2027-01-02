@@ -51,6 +51,14 @@ final class WidgetSizes {
         return landscape.equals(portrait) ? normal : new RemoteViews(at(landscape, render), normal);
     }
 
+    // Fetch enough for a full-height widget in either orientation, plus a spare
+    // task so a completion can fill the last visible row before the next refresh.
+    static int cacheSize(Context context) {
+        var config = context.getResources().getConfiguration();
+        int height = Math.max(config.screenWidthDp, config.screenHeightDp);
+        return Math.min(Api.PAGE_SIZE, WidgetLayout.maximumRows(height) + 1);
+    }
+
     static SizeF current(Context context) {
         var manager = AppWidgetManager.getInstance(context);
         int[] widgets = manager.getAppWidgetIds(new ComponentName(context, TaskWidget.class));

@@ -4,7 +4,7 @@ import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
-// Keep enough titles for the tallest layout. Notes and the other lists stay in the app.
+// Keep only titles and icons from the first page. Notes and the other lists stay in the app.
 final class WidgetPreview {
     static JSONObject fromBoard(JSONObject board) throws JSONException {
         JSONArray items = board.getJSONArray("main");
@@ -31,7 +31,7 @@ final class WidgetPreview {
 
     private static JSONObject build(long revision, int count, JSONArray items) throws JSONException {
         JSONArray preview = new JSONArray();
-        for (int i = 0; i < Math.min(items.length(), WidgetLayout.LIMIT); i++) {
+        for (int i = 0; i < Math.min(items.length(), Api.PAGE_SIZE); i++) {
             JSONObject item = items.getJSONObject(i);
             preview.put(new JSONObject().put("id", item.getString("id")).put("title", item.getString("title"))
                     .put("art", item.optString("art", item.optString("icon", "none"))));
