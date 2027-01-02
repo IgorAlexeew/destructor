@@ -26,7 +26,8 @@ record WidgetSample(Bitmap background, Bitmap content, boolean installed) {
         };
         int width = Math.min(1400, Math.round(size.getWidth()));
         int height = Math.min(1400, Math.round(size.getHeight()));
-        var appearance = new WidgetAppearance(request.getString("theme"), false, 16);
+        var appearance = new WidgetAppearance(request.getString("theme"), request.getString("mode"),
+                false, 16, request.getString("accent"));
         var views = new WidgetViews(context, request.optBoolean("loaded") ? request : null,
                 true, request.optBoolean("offline"), appearance);
         View body = views.layout(width, height).apply(context, new FrameLayout(context));

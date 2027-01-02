@@ -366,6 +366,17 @@ root.addEventListener('wheel',e=>{
   const unit=e.deltaMode===1?22:e.deltaMode===2?tail.clientHeight:1;
   tail.scrollTop+=e.deltaY*unit;
 },{passive:false});
+// WebView applies Android's text zoom after evaluating CSS size queries.
+// Use the rendered font to keep the picker and task rows within the screen.
+if (!isWindows) {
+  function fitText() {
+    const room = innerWidth / parseFloat(getComputedStyle(root).fontSize);
+    if (room >= 20) delete root.dataset.large;
+    else root.dataset.large = room < 13 ? 'narrow' : 'stacked';
+  }
+  fitText();
+  window.addEventListener('resize', fitText);
+}
 window.addEventListener('resize',sizeContent);
 document.fonts.ready.then(sizeContent);
 window.addEventListener('online',()=>refresh());
@@ -389,7 +400,7 @@ function initialize(state) {
   dev.pinned=!!state.pinned;
   dev.backdrop=Object.hasOwn(papers,state.backdrop)?state.backdrop:'fjord';
   dev.appearance=preferences(state.appearance);
-  previewPanel(root,dev.appearance);
+  previewPanel(root,{...dev.appearance,backdrop:dev.backdrop});
   workspace.load(state.signedIn?state.cache:null);
   go('main');
   paintCurrent();

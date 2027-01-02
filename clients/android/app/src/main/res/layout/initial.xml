@@ -1,4 +1,6 @@
+<!-- The launcher inflates this view without the activity's window background. -->
 <TextView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools" tools:ignore="Overdraw"
     android:layout_width="match_parent" android:layout_height="match_parent"
     android:gravity="center" android:textColor="@color/paper" android:textSize="18sp"
-    android:background="@drawable/widget_panel" android:text="@string/app_name"/>
+    android:background="@drawable/panel_night_dark" android:text="@string/app_name"/>

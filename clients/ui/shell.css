@@ -61,15 +61,15 @@ dialog h2{margin:0;font-size:21px;line-height:1.25}
 dialog p{margin:16px 0 24px;color:#c5d0ca;font-size:14px;line-height:1.5;overflow-wrap:anywhere}
 dialog form{display:flex;align-items:center;gap:12px}
 dialog button{border-radius:11px;font-weight:700;min-height:44px;flex:1;font-size:14px;background:#ffffff0b}
-dialog button[value=yes]{color:var(--ink);background:#ffa676}
+dialog button[value=yes]{color:#172223;background:var(--accent)}
 @media(max-height:555px){
   .desktop .route{margin-block:10px}
   .desktop .route .destination{min-height:70px;padding-block:10px}
   .android .space,.android .network+.space{--sky-gap:24px}
-  .android .editor{background:linear-gradient(180deg,#0d1d23b0,#10201ffb 100px)}
+  .android .editor{background:linear-gradient(180deg,rgb(var(--ceiling) / .7),var(--floor-color) 100px)}
   .android .editor .edit-main{padding:10px var(--pad) 20px}
   .android .editor .edit-fields{padding-top:3px}
-  .android .feed{background-color:#10201eeb}
+  .android .feed{background-color:rgb(var(--floor) / .92)}
   .android .mobile-dock{padding-block:7px}
   .android .mobile-dock .destination{min-height:58px}
   .android .mobile-dock .route-title{min-height:14px}
@@ -106,11 +106,11 @@ dialog button[value=yes]{color:var(--ink);background:#ffa676}
 }
 
 .update{display:flex;width:100%;flex:none;gap:10px;justify-content:center;align-items:center;
-  min-height:46px;padding:8px var(--pad,16px);background:#302a23;color:#ffc39d;font:670 13px/1.35 var(--type)}
+  min-height:46px;padding:8px var(--pad,16px);background:color-mix(in srgb,var(--sheet) 92%,var(--ember));color:var(--ember);font:670 13px/1.35 var(--type)}
 .update svg{flex:none;width:18px;height:18px;stroke-width:1.9}
-.update .digits{font-size:12px;color:#edcbb2}
+.update .digits{font-size:12px;color:var(--fg)}
 .update .ink{margin-left:auto;white-space:normal;text-align:right}
-.update:not(:disabled):hover{background:#403329}
+.update:not(:disabled):hover{background:color-mix(in srgb,var(--sheet) 86%,var(--ember))}
 .welcome-copy .update{margin-top:14px;border-radius:14px}
 @container(max-width:385px){
   .update{gap:7px;padding-inline:12px;font-size:12px}

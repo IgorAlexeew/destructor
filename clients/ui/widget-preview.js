@@ -48,7 +48,8 @@ export function bindWidgetPreview(dialog, dev, draft) {
     try {
       const tasks = dev.board.main;
       const result = await call('widgetPreview', {
-        theme:draft.theme, size, offline:dev.offline, loaded:dev.board.revision !== null, count:tasks.length,
+        theme:draft.theme, mode:draft.mode, accent:draft.accent, size,
+        offline:dev.offline, loaded:dev.board.revision !== null, count:tasks.length,
         items:tasks.slice(0, pageSize).map(({title, art}) => ({title, art}))
       });
       if (!dialog.open || pending) return;
@@ -78,6 +79,7 @@ export function bindWidgetPreview(dialog, dev, draft) {
   preview.onclick = () => {
     if (!error.hidden) return render();
     const expanded = preview.getAttribute('aria-expanded') !== 'true';
+    if (expanded) dialog.querySelector('.settings').scrollTop = 0;
     preview.setAttribute('aria-expanded', String(expanded));
     preview.setAttribute('aria-label', expanded ? 'Уменьшить предпросмотр виджета' : 'Увеличить предпросмотр виджета');
   };
@@ -90,7 +92,7 @@ export function bindWidgetPreview(dialog, dev, draft) {
     window.removeEventListener('resize', resize);
   }, {once:true});
   dialog.addEventListener('change', ({target}) => {
-    if (target.name === 'theme') render();
+    if (['theme','mode','accent'].includes(target.name)) render();
   });
   render();
 }

@@ -23,16 +23,16 @@ final class WidgetViews {
     private final int count;
     private final int empty;
     private final boolean offline;
-    private final WidgetAppearance appearance;
+    private final WidgetPalette palette;
     private final float density;
     private final float scale;
     private final long revision;
 
     WidgetViews(Context context, JSONObject preview, boolean signedIn, boolean offline, WidgetAppearance appearance) {
         this.context = context;
-        this.appearance = appearance;
         this.offline = offline;
         var resources = context.getResources();
+        palette = WidgetPalette.resolve(resources, appearance);
         density = resources.getDisplayMetrics().density;
         scale = resources.getConfiguration().fontScale;
         count = preview == null ? 0 : preview.optInt("count");
@@ -47,7 +47,7 @@ final class WidgetViews {
     RemoteViews layout(int width, int height) {
         var fit = WidgetLayout.fit(width, height, scale, tasks.length(), count, offline);
         var views = new RemoteViews(context.getPackageName(), R.layout.tasks);
-        appearance.apply(views);
+        palette.apply(views);
         views.setViewPadding(R.id.widget_body, px(fit.gutter()), px(6), px(fit.gutter()), px(6 + fit.surplus()));
         if (fit.surplus() > 46) {
             views.setViewPadding(R.id.ridge, px(12), px(height - fit.surplus()), px(12), px(6));
@@ -58,7 +58,7 @@ final class WidgetViews {
         views.removeAllViews(R.id.rows);
         for (int i = 1; i < fit.rows(); i++) {
             var row = new RemoteViews(context.getPackageName(), R.layout.widget_row);
-            appearance.applyRow(row);
+            palette.applyRow(row);
             int extra = px(fit.rowHeight() - WidgetLayout.ROW);
             row.setViewPadding(R.id.task_row, 0, extra / 2, 0, extra - extra / 2);
             row.setInt(R.id.row_title, "setMaxLines", fit.rowLines());

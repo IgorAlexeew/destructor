@@ -6,7 +6,7 @@
     tools:ignore="UseCompoundDrawables,NestedWeights"
     android:id="@android:id/background" android:layout_width="match_parent" android:layout_height="match_parent">
     <ImageView android:id="@+id/widget_backdrop" android:layout_width="match_parent" android:layout_height="match_parent"
-        android:contentDescription="@null" android:src="@drawable/widget_panel" android:scaleType="fitXY"/>
+        android:contentDescription="@null" android:src="@drawable/panel_night_dark" android:scaleType="fitXY"/>
     <ImageView android:id="@+id/ridge" android:layout_width="match_parent" android:layout_height="match_parent"
         android:visibility="gone" android:src="@drawable/widget_ridge" android:scaleType="fitEnd" android:contentDescription="@null"/>
     <LinearLayout android:id="@+id/widget_body" android:layout_width="match_parent" android:layout_height="match_parent"
@@ -25,7 +25,7 @@
                     android:maxLines="1" android:text="@string/widget" android:textColor="@color/paper" android:textSize="16sp"/>
                 <LinearLayout android:id="@+id/widget_chip" android:layout_width="wrap_content" android:layout_height="26dp"
                     android:minWidth="26dp" android:paddingHorizontal="8dp" android:layout_marginStart="6dp"
-                    android:baselineAligned="false" android:orientation="horizontal" android:gravity="center" android:background="@drawable/pill">
+                    android:baselineAligned="false" android:orientation="horizontal" android:gravity="center" android:background="@drawable/pill_dark">
                     <TextView android:id="@+id/count" android:layout_width="wrap_content" android:layout_height="wrap_content"
                         android:fontFamily="sans-serif-medium" android:letterSpacing="-0.012" android:includeFontPadding="false"
                         android:textColor="@color/paper" android:text="@string/preview_count" android:textSize="12sp" android:maxLines="1"/>
@@ -36,13 +36,13 @@
             <FrameLayout android:id="@+id/add" android:layout_width="44dp" android:layout_height="match_parent"
                 android:contentDescription="@string/new_task">
                 <ImageView android:id="@+id/widget_add" android:layout_width="32dp" android:layout_height="32dp" android:layout_gravity="center"
-                    android:padding="6dp" android:background="@drawable/pill" android:src="@drawable/ic_add"
+                    android:padding="6dp" android:background="@drawable/pill_dark" android:src="@drawable/ic_add"
                     android:contentDescription="@null"/>
             </FrameLayout>
         </LinearLayout>
         <FrameLayout android:id="@+id/lead" android:layout_width="match_parent" android:layout_height="0dp"
             android:layout_weight="1" android:layout_marginTop="4dp" android:layout_marginBottom="4dp"
-            android:background="@drawable/priority">
+            android:background="@drawable/priority_night_dark">
             <ImageView android:id="@+id/landscape" android:layout_width="146dp" android:layout_height="match_parent"
                 android:layout_gravity="end|center_vertical" android:src="@drawable/topography" android:scaleType="fitCenter" android:contentDescription="@null"/>
             <LinearLayout android:id="@+id/lead_wide" android:layout_width="match_parent" android:layout_height="match_parent"
@@ -66,7 +66,7 @@
                 android:layout_height="match_parent" android:orientation="vertical" android:gravity="center"
                 android:visibility="gone" android:paddingHorizontal="6dp" android:paddingBottom="6dp">
                 <FrameLayout android:layout_width="44dp" android:layout_height="44dp">
-                    <ImageView android:layout_width="match_parent" android:layout_height="match_parent"
+                    <ImageView android:id="@+id/stack_sun" android:layout_width="match_parent" android:layout_height="match_parent"
                         android:src="@drawable/widget_sun" android:contentDescription="@null"/>
                     <ImageView android:id="@+id/stack_icon" android:layout_width="match_parent"
                         android:layout_height="match_parent" android:padding="5dp" android:rotation="-4"

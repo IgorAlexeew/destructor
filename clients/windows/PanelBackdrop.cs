@@ -33,7 +33,7 @@ internal sealed class PanelBackdrop
         if (available && appearance.Transparent)
         {
             active = true;
-            int dark = appearance.Theme == "frost" ? 0 : 1;
+            int dark = appearance.Mode == "light" ? 0 : 1;
             Attribute(window, ImmersiveDarkMode, dark);
             if (DwmExtendFrameIntoClientArea(window, new Margins(-1)) == 0 &&
                 Attribute(window, SystemBackdropType, TransientWindow) == 0)

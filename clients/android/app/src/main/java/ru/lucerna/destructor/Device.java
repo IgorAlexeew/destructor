@@ -96,7 +96,7 @@ final class Device {
                 return null;
             case "appearance":
                 String key = value.getString("backdrop");
-                if (!key.matches("fjord|taiga|aurora|graphite")) throw new IllegalArgumentException();
+                if (!key.matches("fjord|taiga|aurora|graphite|mist|dunes")) throw new IllegalArgumentException();
                 var editor = preferences.edit().putString("backdrop", key);
                 WidgetAppearance.parse(value).save(editor);
                 if (!editor.commit()) throw new IOException("Cannot save appearance");

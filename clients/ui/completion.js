@@ -88,8 +88,8 @@ const pending=new Map(),painted=new WeakMap();
 function liquidLayers(){
   return `<g class="liquid">
     <path class="rim"/><path class="color"/><path class="tip"/><path class="glint"/>
-    <path class="drop" fill="#ff8544"/><ellipse class="shine"/>
-    <circle class="splash" fill="#ff8947"/><circle class="splash" fill="#ff8844"/>
+    <path class="drop" fill="var(--inked)"/><ellipse class="shine"/>
+    <circle class="splash" fill="var(--inked)"/><circle class="splash" fill="var(--inked)"/>
     <circle class="foam"/><circle class="foam"/><circle class="foam"/>
   </g>`;
 }

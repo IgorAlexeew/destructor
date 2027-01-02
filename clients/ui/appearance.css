@@ -1,43 +1,78 @@
 /* Editing a preference never dims the upper part of the panel being previewed. */
 dialog.appearance{
-  --gutter:clamp(16px,5cqw,24px);--check:#ff995f;--control:var(--tint,#ffffff10);
+  --gutter:clamp(16px,5cqw,24px);--check:var(--ember);--control:var(--tint,#ffffff10);
   width:100%;max-width:100%;max-height:100%;margin:auto 0 0;padding:0;
   border-radius:22px 22px 0 0;border:1px solid var(--hair);border-width:1px 0 0;
   box-shadow:0 -12px 44px #07111c36;overflow:hidden;
 }
 dialog.appearance[open]{display:flex;flex-direction:column;animation:openPicker .22s cubic-bezier(.15,.86,.27,1)}
 .appearance::backdrop{background:linear-gradient(transparent 24%,#07111c38 68%,#07111c88)}
-.android .appearance{--sheet:#17201f;--muted:#c0cdc9}
-.desktop[data-theme=frost] .appearance{--control:#142f3010;--check:#ad420c}
+.android .appearance{--muted:var(--soft-text,#c0cdc9)}
 .appearance header,.appearance .confirm,.appearance .settings{padding-inline:var(--gutter)}
 .appearance header{display:flex;align-items:center;justify-content:space-between;flex:none;padding-block:10px 6px}
 .appearance header h2{font-size:clamp(18px,5.25cqw,21px);letter-spacing:-.026em}
 .appearance header button{flex:none;width:44px;background:transparent;margin-right:-10px;color:var(--muted)}
 .appearance header button:hover,.appearance .account:hover,.appearance .minor:hover{background:var(--control);color:var(--fg)}
-.appearance .settings{overflow:auto;overscroll-behavior:contain;scrollbar-width:none;padding-bottom:2px}
+.appearance .settings{
+  min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:none;padding-bottom:2px;
+  --fade-in:0px;--fade-out:0px;scroll-padding-block:18px;
+  mask-image:linear-gradient(transparent,black var(--fade-in),black calc(100% - var(--fade-out)),transparent)
+}
+.appearance .settings.more{--fade-out:20px}
+.appearance .settings.scrolled{--fade-in:18px}
+@media(min-height:600px){
+  /* Keep the native sample visible while editing transparency and colour. */
+  .android:not([data-large]) .settings:has([aria-expanded=false]){--fade-in:0px;scroll-padding-top:calc(78px + min(30dvh,282px))}
+  .android:not([data-large]) .sample-area:has([aria-expanded=false]){
+    position:sticky;top:0;z-index:2;background:var(--sheet);padding-bottom:10px;margin-bottom:-10px
+  }
+  .android:not([data-large]) .scrolled .sample-area:has([aria-expanded=false])::after{
+    content:"";position:absolute;inset:100% 0 auto;height:16px;pointer-events:none;
+    background:linear-gradient(var(--sheet),transparent)
+  }
+}
 .appearance :is(h3,legend,.glass-toggle){font-size:14px;letter-spacing:0;font-weight:660;line-height:1.45}
 .appearance :is(h3,legend){padding:0;margin:0 0 15px}
 .appearance .themes{padding:0;border:0;margin:0;min-width:0}
-.desktop .appearance .themes{padding-top:10px}
-.desktop .appearance legend{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
-.appearance .theme-options{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:13px}
-.appearance .theme-option{position:relative;cursor:pointer;min-width:0;touch-action:manipulation}
-.theme-option input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer;z-index:1}
-.theme-sample{display:block;position:relative;width:100%;overflow:hidden;border-radius:12px;isolation:isolate}
-.theme-sample .swatch{position:absolute;inset:0;width:100%;height:100%;stroke:none;z-index:-1}
-.theme-sample .mini-panel{display:block;position:relative;border-radius:inherit;padding-block:4px}
-.mini-panel svg{width:100%;height:auto;max-height:72px;stroke:none}
-.theme-label{display:flex;align-items:center;justify-content:center;gap:4px;margin-top:8px;
-  min-height:20px;font-size:13px;font-weight:640;color:var(--muted)}
-.theme-label svg{display:none;width:15px;height:15px;stroke-width:2.5;color:var(--check)}
-.theme-option:hover .theme-sample{outline:1px solid var(--muted);outline-offset:2px}
-.theme-option:has(:checked) .theme-sample{outline:2px solid var(--check);outline-offset:2px}
-.theme-option:has(:checked) .theme-label{color:var(--fg)}
-.theme-option:has(:checked) .theme-label svg{display:block}
-.theme-option:has(:focus-visible) .theme-sample{outline:2px solid var(--fg);outline-offset:3px}
+.appearance .themes legend{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.appearance .themes{padding-top:8px}
+.appearance :is(.mode-options,.theme-options,.accent-options){display:grid;align-items:stretch}
+.appearance :is(.mode-option,.theme-option,.accent-option){
+  position:relative;cursor:pointer;min-width:0;touch-action:manipulation;min-height:44px;
+  display:flex;align-items:center;justify-content:center;gap:8px;font-size:13px;font-weight:650;
+  border-radius:12px;transition:background .15s,box-shadow .15s,color .15s;
+}
+.appearance [type=radio]{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer;z-index:1}
+.appearance .mode-options{grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;padding:4px;
+  border-radius:16px;background:var(--control);color:var(--muted)}
+.mode-option svg{width:18px;height:18px}
+.mode-option:has(:checked){background:var(--paper);color:var(--ink);box-shadow:0 2px 6px #0001}
+.mode-option:not(:has(:checked)):hover,.appearance .theme-option:hover{background:var(--over,#ffffff19)}
+.appearance .theme-options{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:12px}
+.appearance .theme-option{background:var(--control)}
+.appearance .theme-option:has(:checked){box-shadow:inset 0 0 0 1.5px var(--check);background:var(--wash)}
+.theme-dot{display:grid;place-items:center;flex:none;width:23px;height:23px;position:relative;
+  border-radius:50%;background:linear-gradient(140deg,var(--start),var(--end));
+  color:var(--fg);box-shadow:inset 0 0 0 1px #80808056}
+.theme-dot::after{content:"";position:absolute;inset:0;background:var(--paper);border-radius:50%;
+  clip-path:polygon(100% 14%,100% 100%,14% 100%);opacity:.93}
+.theme-dot svg,.accent-option svg{width:15px;height:15px;stroke-width:2.6;opacity:0}
+.theme-option input:checked + .theme-dot::after{opacity:0}
+.appearance input:checked + span svg{opacity:1}
+.appearance :is(.theme-option,.mode-option,.accent-option):has(:focus-visible){
+  outline:2px solid var(--fg);outline-offset:1px
+}
+.accent-heading{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin:17px 0 4px}
+.appearance .accent-heading h3{margin:0}
+.accent-heading [data-accent-name]{margin-left:auto;color:var(--ember);font-size:13px;font-weight:640}
+.accent-options{grid-template-columns:repeat(7,minmax(0,1fr));margin-inline:-5px}
+.accent-option span{width:26px;height:26px;border-radius:50%;background:var(--swatch);color:#152423;
+  display:grid;place-items:center;transition:transform .14s;box-shadow:inset 0 0 0 1px #45454524}
+@media (hover:hover){.accent-option:hover span{transform:scale(1.09)}}
+.accent-option input:checked + span{outline:2px solid var(--check);outline-offset:3px}
 .appearance .glass-toggle{
   display:flex;align-items:center;justify-content:space-between;gap:12px;
-  margin-top:14px;min-height:48px;cursor:pointer;touch-action:manipulation;
+  margin-top:6px;min-height:48px;padding-block:6px;cursor:pointer;touch-action:manipulation;
 }
 .glass-toggle input{appearance:none;display:flex;align-items:center;flex:none;width:44px;height:26px;
   border-radius:14px;background:color-mix(in srgb,var(--fg) 28%,transparent);padding:3px;cursor:pointer;
@@ -72,18 +107,21 @@ html[data-glass=off] .appearance:has([name=transparent]:checked) .unavailable{di
 .auto-permission svg{width:18px;height:18px}
 .auto-permission .permission-state{color:var(--accent);font-size:13px;margin-left:auto}
 .appearance .account{background:none;margin-top:6px;font-size:13px;font-weight:630;min-height:44px}
-.appearance .choices{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin-bottom:23px;gap:12px}
+.appearance .choices{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin-bottom:23px;gap:12px}
 .appearance .choices button{background:none;gap:11px;font-size:12px;font-weight:640;padding-bottom:5px}
-.appearance .choices .sample{height:clamp(60px,19cqw,86px)}
+.appearance .choices .sample{height:clamp(60px,17cqw,86px)}
 @media(max-height:430px){
   .appearance header,.appearance .confirm{padding-block:4px}
   .appearance header h2{font-size:17px}
   .appearance .confirm button{min-height:44px}
   .appearance .glass-toggle{margin-top:5px}
-  .appearance .theme-label{margin-top:4px}
 }
 @container(max-width:335px){
-  .appearance .choices,.appearance .theme-options{gap:9px}
+  .appearance .choices{gap:9px}
+  .appearance .theme-options{gap:6px}
+  .appearance .theme-option{gap:5px;font-size:12px}
+  .theme-dot{width:19px;height:19px}
+  .accent-option span{width:23px;height:23px}
   .appearance .choices button{font-size:11.5px}
 }
 /* Preview and controls share a single draft. Only the backdrop fades. */
@@ -99,7 +137,7 @@ html[data-glass=off] .appearance:has([name=transparent]:checked) .unavailable{di
 .appearance .preview-size button:first-child{width:auto;min-width:56px;padding-inline:11px}
 .preview-size button::before{content:"";position:absolute;inset:5px 1px;border-radius:10px;z-index:-1}
 .preview-size button[aria-pressed=true]{color:var(--check)}
-.preview-size button[aria-pressed=true]::before{background:#ff96571a}
+.preview-size button[aria-pressed=true]::before{background:var(--wash)}
 .preview-size svg{width:23px;height:23px;stroke-width:1.75}
 .android .appearance .widget-preview{
   width:100%;height:clamp(182px,30dvh,282px);position:relative;border-radius:17px;
@@ -112,28 +150,20 @@ html[data-glass=off] .appearance:has([name=transparent]:checked) .unavailable{di
 .widget-layers img{object-fit:contain;box-sizing:border-box;padding:12px}
 .widget-layers img:first-child{opacity:var(--opacity,1)}
 .preview-error{z-index:1;background:#0d1927e0;color:white;border-radius:16px;padding:12px;font-size:13px}
-.android .appearance .themes{margin-top:14px}
-.android .appearance .themes legend{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
-.android .appearance .theme-options{gap:7px}
-.android .appearance .theme-option{
-  display:flex;align-items:center;justify-content:center;gap:7px;height:44px;
-  border-radius:12px;background:var(--control);font-size:13px;font-weight:650;
-}
-.android .appearance .theme-option:has(:checked){box-shadow:inset 0 0 0 1.5px var(--check);background:#ff965711}
-.android .appearance .theme-option:has(:focus-visible){outline:2px solid currentColor;outline-offset:2px}
-.theme-dot{
-  display:grid;place-items:center;width:20px;height:20px;background:var(--sheet);color:var(--fg);
-  border-radius:50%;box-shadow:inset 0 0 0 1px var(--rim)
-}
-.theme-dot svg{width:14px;height:14px;stroke-width:2.4;opacity:0}
-.theme-option input:checked + .theme-dot svg{opacity:1}
-.android .appearance .glass-toggle{margin-top:8px}
+.android .appearance .themes{padding-top:14px}
 .android .appearance .level + h3{border-top:1px solid var(--hair);margin-top:12px;padding-top:20px}
 .android .appearance .choices{margin-bottom:4px}
-@container(max-width:335px){
-  .android .appearance .theme-option{gap:5px;font-size:12px}
-  .theme-dot{width:17px;height:17px}
-}
 @media(max-height:500px){
   .android .appearance .widget-preview{height:150px}
 }
+/* Let longer labels keep the user's chosen text size on narrow phones. */
+.appearance .glass-toggle .ink,.appearance .auto-permission .ink{white-space:normal;line-height:1.35;text-box:normal}
+
+.android[data-large] .appearance .theme-option{flex-direction:column;gap:8px;min-height:64px;padding:9px 4px}
+.android[data-large] .appearance .confirm button{padding-inline:10px;min-width:min-content}
+.android[data-large=narrow] .appearance .mode-option{gap:4px;flex-direction:column;min-height:65px;padding-block:6px}
+.android[data-large=narrow] .appearance .confirm .commit svg{display:none}
+.android[data-large=narrow] .appearance .confirm .commit{flex:1}
+.android[data-large=narrow] .appearance :is(.theme-options,.choices){grid-template-columns:repeat(2,minmax(0,1fr))}
+.android[data-large=narrow] .appearance .theme-option:last-child{grid-column:1/-1;flex-direction:row;min-height:52px}
+.android[data-large=narrow] .appearance .widget-heading{gap:0}

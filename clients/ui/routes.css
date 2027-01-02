@@ -16,7 +16,7 @@
 .scene .route .destination[aria-pressed=true]:focus-visible{outline-color:var(--ink)}
 
 .route.split .print{contain:paint;will-change:transform;height:auto;opacity:.68;--rock:#a9b5b0;--snow:#2b3231;--sun:#6e7c77;transform-origin:100% 100%;transition:opacity .2s ease-out}
-.route.split .daylight .print{--rock:#253431;--snow:var(--paper);--sun:#ff7640;opacity:1;transform:scale(1.05)}
+.route.split .daylight .print{--rock:#253431;--snow:var(--paper);--sun:var(--sunlit);opacity:1;transform:scale(1.05)}
 .route{margin-inline:var(--pad)}
 .route.split .amount{opacity:.86}
 @media (hover:hover) and (pointer:fine){
@@ -26,9 +26,9 @@
 }
 .route .destination:active:not(.over){transform:scale(.987)}
 .route .destination:focus-visible{outline-offset:-4px}
-.route .destination.over{outline:2.5px solid var(--ember);outline-offset:-2px;box-shadow:0 0 0 3px #ff8e5422}
+.route .destination.over{outline:2.5px solid var(--ember);outline-offset:-2px;box-shadow:0 0 0 3px var(--wash)}
 .route .destination.over .select-mark{opacity:0}
-.route .landing{display:none;align-items:center;gap:4px;padding:6px 9px;position:absolute;left:10px;bottom:9px;font-size:11px;font-weight:780;line-height:1.1;letter-spacing:-.01em;color:#241e18;background:#ffb18a;border-radius:6px}
+.route .landing{display:none;align-items:center;gap:4px;padding:6px 9px;position:absolute;left:10px;bottom:9px;font-size:11px;font-weight:780;line-height:1.1;letter-spacing:-.01em;color:#241e18;background:var(--action);border-radius:6px}
 .route .destination.over .landing{display:flex}
 .route .destination.over .landing svg{width:13px;height:13px;stroke-width:2}
 @container(max-width:355px){

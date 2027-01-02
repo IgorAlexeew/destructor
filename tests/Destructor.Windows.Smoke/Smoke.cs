@@ -303,22 +303,31 @@ internal sealed class Smoke : Form
 
     private async Task TestAppearanceAsync(Device device, LocalPage page, PanelBackdrop backdrop)
     {
-        await WaitFor("#root[data-theme=night] .hero");
+        var old = JsonSerializer.Deserialize<PanelAppearance>("""{"Theme":"frost","Transparent":true,"Transparency":17}""");
+        Require(old == new PanelAppearance("frost", true, 17, "orange", "light"), "keep original Frost on upgrade");
+        await WaitFor("#root[data-theme=night][data-mode=dark][data-accent=orange] .hero");
         await ClickAsync(".appearance-button");
         await WaitFor(".appearance [value=night]:checked");
         await WaitFor(".appearance [name=transparency]:disabled");
+        await WaitFor(".appearance [value=dark]:checked");
+        await WaitFor(".appearance [value=orange]:checked");
         await TakeScreenshotAsync("theme-picker");
         await ClickAsync(".appearance [value=pine]");
         await ClickAsync(".appearance [name=transparent]");
         await WaitFor("#root[data-theme=pine] .appearance [name=transparency]:enabled");
         await TakeScreenshotAsync("theme-preview");
-        Require(backdrop.Current == new PanelAppearance("pine", true, 30) && storage.Read<PanelAppearance>() == null,
+        await ClickAsync(".appearance [value=light]");
+        await ClickAsync(".appearance [value=sage]");
+        await WaitFor("#root[data-theme=pine][data-mode=light][data-accent=sage] .theme-dot[data-mode=light]");
+        await TakeScreenshotAsync("light-picker");
+        Require(backdrop.Current == new PanelAppearance("pine", true, 30, "sage", "light") && storage.Read<PanelAppearance>() == null,
             "preview without saving");
         await ClickAsync(".appearance .minor");
-        await WaitFor("#root[data-theme=night]:not(:has(dialog))");
+        await WaitFor("#root[data-theme=night][data-mode=dark][data-accent=orange]:not(:has(dialog))");
         Require(backdrop.Current == PanelAppearance.Default && storage.Read<PanelAppearance>() == null, "cancel preview");
 
         page.Notify("appearance");
+        await ClickAsync(".appearance [value=light]");
         await ClickAsync(".appearance [value=frost]");
         await ClickAsync(".appearance [name=transparent]");
         await Web.ExecuteScriptAsync("""
@@ -336,7 +345,8 @@ internal sealed class Smoke : Form
             var state = (InitialState)(await reopened.DispatchAsync("init", default))!;
             Require(state.Appearance == expected && state.SignedIn, "theme and level survive restart");
         }
-        foreach (var invalid in new[] { expected with { Theme = "other" }, expected with { Transparency = 35 } })
+        foreach (var invalid in new[] { expected with { Theme = "other" }, expected with { Transparency = 35 },
+                     expected with { Mode = "noon" }, expected with { Accent = "unknown" } })
         {
             try
             {
@@ -352,12 +362,34 @@ internal sealed class Smoke : Form
             "unsupported transparency has an opaque fallback");
         await TakeScreenshotAsync("frost");
         await ClickAsync(".appearance-button");
+        await WaitFor(".appearance [value=light]:checked");
         await ClickAsync(".appearance [name=transparent]");
+        await ClickAsync(".appearance [value=dark]");
         await ClickAsync(".appearance [value=pine]");
         await ClickAsync(".appearance [data-save]");
         await WaitFor("#root[data-theme=pine]:not(:has(dialog))");
         await TakeScreenshotAsync("pine");
+        var samples = new[] {
+            ("night", "orange"), ("frost", "sky"), ("pine", "sage"), ("coal", "silver"),
+            ("stone", "sand"), ("ochre", "rose"), ("sea", "sky"), ("plum", "lilac"), ("clay", "rose")
+        };
+        foreach (var mode in new[] { "light", "dark" })
+        {
+            foreach (var (theme, accent) in samples)
+            {
+                await ClickAsync(".appearance-button");
+                await ClickAsync($".appearance [value={mode}]");
+                await ClickAsync($".appearance [value={theme}]");
+                await ClickAsync($".appearance [value={accent}]");
+                await ClickAsync(".appearance [data-save]");
+                await WaitFor($"#root[data-theme={theme}][data-mode={mode}][data-accent={accent}]:not(:has(dialog))");
+                Require(PanelAppearance.Load(storage) == new PanelAppearance(theme, false, 19, accent, mode),
+                    $"independent {theme} / {mode} / {accent}");
+                await TakeScreenshotAsync($"{theme}-{mode}");
+            }
+        }
         await ClickAsync(".appearance-button");
+        await ClickAsync(".appearance [value=orange]");
         await ClickAsync(".appearance [value=night]");
         await ClickAsync(".appearance [data-save]");
         await WaitFor("#root[data-theme=night]:not(:has(dialog))");

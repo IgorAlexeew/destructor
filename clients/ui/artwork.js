@@ -4,6 +4,8 @@ const byId=id=>document.getElementById(id);
 const symbols={
   brand:'<path d="M1 22 13 2l3.1 5.2L7.2 22H1Zm9.7 0 9-15 9 15h-6.1l-2.9-4.9-3 4.9h-6Z" fill="currentColor" stroke="none"/>',
   update:'<path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/>',
+  dark:'<path d="M20.5 14.8a9 9 0 0 1-11.3-11.3 9 9 0 1 0 11.3 11.3Z"/>',
+  light:'<circle cx="12" cy="12" r="4.3"/><path d="M12 1.7v2.1M12 20.2v2.1M1.7 12h2.1m16.4 0h2.1M4.7 4.7l1.5 1.5m11.6 11.6 1.5 1.5m0-14.6-1.5 1.5M6.2 17.8l-1.5 1.5"/>',
   search:'<circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/>',
   grid:'<rect x="3" y="3" width="7" height="7" rx="1.7"/><rect x="14" y="3" width="7" height="7" rx="1.7"/><rect x="3" y="14" width="7" height="7" rx="1.7"/><rect x="14" y="14" width="7" height="7" rx="1.7"/>',
   close:'<path d="M5 5l14 14m0-14L5 19"/>',
@@ -176,7 +178,7 @@ function etching(){
   return `<symbol id="map-lines" viewBox="0 0 212 190"><g stroke="currentColor" stroke-width=".79">${lines}</g></symbol>`;
 }
 byId('art').insertAdjacentHTML('beforeend',etching());
-const papers={fjord:'Фьорд',taiga:'Тайга',aurora:'Сияние',graphite:'Графит'};
+const papers={fjord:'Фьорд',taiga:'Тайга',aurora:'Сияние',mist:'Туман',dunes:'Дюны',graphite:'Графит'};
 function northernPrints(){
   let seed=42761;
   const random=()=>((seed=(1664525*seed+1013904223)>>>0)/4294967296);
@@ -276,7 +278,27 @@ function northernPrints(){
     ridge(distance,'#345367',167,1.9,126)+ridge([[0,98],[41,118],[65,96],[139,148],[165,137],[218,161],[263,137],[284,147],[312,105],[327,115],[341,109],[377,130],[400,123]],'#172e3e',167,2.4,147)+
     rect(167,653,'url(#polar-water)')+water(167,166,'#82dac5')+wood(137,.47,10,23,'#102533',530)+
     wood(355,-.5,13,34,'#0c202a',580)+rect(523,297,'#0c202a');
-  return defs+scene('fjord',fjord)+scene('taiga',taiga)+scene('aurora',aurora)+scene('graphite',rect(0,820,'#181e1e'));
+  defs+=vertical('mist-sky',['#202226','#85898c','#dddcd8','#a2a3a2'])+
+    vertical('mist-cliff',['#606369','#babcbc'])+vertical('mist-lake',['#bbbdbf','#707375','#323439'])+
+    vertical('dunes-sky',['#372f2e','#a59180','#f0dabb','#e0c3a1'])+
+    vertical('dunes-near',['#93745e','#504037','#272322'])+glow('sand-glow','#ffe7ca');
+  const mist=rect(0,820,'#1d1e20')+rect(0,182,'url(#mist-sky)')+
+    disk(162,106,28,'#eeefeb',.87)+ridge(distance,'#97999c',169,1.8)+
+    ridge(crags,'url(#mist-cliff)',172,2.4,116)+
+    path('M0 121Q130 109 211 135T400 121V154H0Z','#eae9e5',.26)+
+    rect(160,206,'url(#mist-lake)')+water(160,162,'#faf9f0')+
+    wood(119,.32,10,26,'#343638',367)+wood(270,-.39,8,21,'#282a2d',396)+birds;
+  const dunes=rect(0,820,'#272322')+rect(0,207,'url(#dunes-sky)')+
+    disk(261,113,102,'url(#sand-glow)',.65)+disk(261,113,25,'#fff1d2')+
+    path('M0 122C56 88 126 141 194 129S320 99 400 123V208H0Z','#bea48c')+
+    path('M0 140Q82 133 145 113Q223 112 308 157L400 170V225H0Z','#e2c7a6')+
+    path('M145 113C127 127 167 130 136 153L0 180V140Q82 133 145 113Z','#927968')+
+    path('M0 146Q83 169 190 152T342 114Q377 109 400 116V222H0Z','#b09073')+
+    path('M108 159C222 141 290 137 342 114Q301 135 322 166L189 193Z','#d4b692')+
+    path('M0 132C121 128 181 197 303 159Q363 141 400 147V440H0Z','url(#dunes-near)')+
+    path('M0 132C100 139 111 191 202 201L0 238Z','#4a3831',.59)+birds;
+  return defs+scene('fjord',fjord)+scene('taiga',taiga)+scene('aurora',aurora)+
+    scene('mist',mist)+scene('dunes',dunes)+scene('graphite',rect(0,820,'#181a1d'));
 }
 byId('art').insertAdjacentHTML('beforeend',northernPrints());
 function northArt(key,preview=false){

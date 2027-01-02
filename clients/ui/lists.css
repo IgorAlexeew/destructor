@@ -24,7 +24,7 @@
 .kicker b{font:700 12px/1 var(--mono);letter-spacing:-.05em}
 .kicker i{height:12px;width:1px;background:#1a222144;transform:skewX(-23deg)}
 .hero{border-radius:13px;overflow:hidden;isolation:isolate;position:relative;display:flex;flex-direction:column;align-items:flex-start;min-height:195px;padding:16px 18px;margin:0;gap:5px;background:linear-gradient(122deg,#f3f2e9,#e7e8df);color:var(--ink)}
-.print{position:absolute;right:0;bottom:-.5px;width:72%;height:auto;pointer-events:none;z-index:-1;--rock:#202e2b;--snow:#ebebe1;--sun:#ff7640;mask-image:linear-gradient(to right,transparent,#000 38%)}
+.print{position:absolute;right:0;bottom:-.5px;width:72%;height:auto;pointer-events:none;z-index:-1;--rock:#202e2b;--snow:#ebebe1;--sun:var(--sunlit);mask-image:linear-gradient(to right,transparent,#000 38%)}
 .hero .print{width:69%;max-height:174px}
 .hero .handle{position:absolute;right:5px;top:5px;color:#58635f}
 .hero .handle:hover{background:#1b222113}
@@ -65,7 +65,7 @@
 .vignette{position:absolute;right:0;bottom:0;width:50%;aspect-ratio:1.13;isolation:isolate;max-height:86%;pointer-events:none;z-index:-1;overflow:hidden;display:block}
 .vignette .topo{position:absolute;inset:0;width:100%;height:100%;color:#546961;opacity:.46;mask-image:radial-gradient(ellipse at 115% 95%,black 8%,transparent 80%)}
 .disc-back{position:absolute;width:44%;border-radius:50%;aspect-ratio:1;background:#d2dacf;right:11%;bottom:32%}
-.big.emblem{width:55%;height:auto;position:absolute;right:19%;bottom:10%;color:#293632;--base:#ecede4;--warm:#f69259;stroke-width:1.55;transform:rotate(-9deg);filter:drop-shadow(3px 4px 0 #283530)}
+.big.emblem{width:55%;height:auto;position:absolute;right:19%;bottom:10%;color:#293632;--base:#ecede4;--warm:var(--sunlit);stroke-width:1.55;transform:rotate(-9deg);filter:drop-shadow(3px 4px 0 #283530)}
 .vignette .big path{vector-effect:none}
 .kicker .brand svg{width:20px;height:17px}
 .row{gap:9px}
@@ -107,27 +107,27 @@
 .phone .handle{width:44px}
 .phone .row .handle{margin-right:-8px}
 @media(hover:hover){
-  .row:has(.handle:hover){background:#ffb1880c;border-radius:9px}
-  .row .handle:hover{color:var(--ember);background:#ffb18815}
-  .hero .handle:hover{color:#673013;background:#ed905847}
+  .row:has(.handle:hover){background:var(--mist);border-radius:9px}
+  .row .handle:hover{color:var(--ember);background:var(--wash)}
+  .hero .handle:hover{color:var(--on-card);background:var(--wash)}
 }
 .sorting .feed{overflow-anchor:none;pointer-events:none}
 [data-id].origin{opacity:.34}
-.ghost{position:relative;display:flex;align-items:center;gap:12px;min-height:55px;padding:8px 11px 8px 14px;border-radius:11px;font-weight:740;color:#242c26;background:#ffb188;box-shadow:0 6px 12px -7px #0e13138a,0 1px 0 #ffffff66 inset;pointer-events:none;isolation:isolate}
+.ghost{position:relative;display:flex;align-items:center;gap:12px;min-height:55px;padding:8px 11px 8px 14px;border-radius:11px;font-weight:740;color:#242c26;background:var(--action);box-shadow:0 6px 12px -7px #0e13138a,0 1px 0 #ffffff66 inset;pointer-events:none;isolation:isolate}
 .pile .ghost{min-height:67px}
-.ghost>.emblem{--warm:#b94f24;color:#24312b;width:25px;height:25px}
+.ghost>.emblem{--warm:var(--deep);color:#24312b;width:25px;height:25px}
 .ghost .copy-ghost b{font-size:15px;font-weight:760;letter-spacing:-.028em;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;display:block}
-.ghost .description{display:block;color:#644632;font-size:12px;font-weight:570;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.ghost .grip{color:#594535;width:19px;height:19px;margin-left:auto}
+.ghost .description{display:block;color:#303236;font-size:12px;font-weight:570;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ghost .grip{color:#303236;width:19px;height:19px;margin-left:auto}
 .ghost .copy-ghost{min-width:0}
-.ghost .num{font:650 13px var(--mono);color:#583f30;letter-spacing:-.04em}
-.drop-line{position:absolute;left:2px;top:21%;bottom:21%;width:3px;border-radius:6px;background:#d86130}
-.drag-tip{display:flex;align-items:center;justify-content:center;height:56px;font-size:13px;font-weight:640;gap:7px;text-align:center;padding:3px var(--pad);flex:none;color:#ffd2b8;border-top:1px solid var(--hair)}
-.held{display:flex;align-items:center;width:100%;gap:12px;font-size:13px;letter-spacing:-.02em;color:#202b27;background:#ffb188;text-align:left;border-radius:10px;padding:5px 13px}
+.ghost .num{font:650 13px var(--mono);color:#303236;letter-spacing:-.04em}
+.drop-line{position:absolute;left:2px;top:21%;bottom:21%;width:3px;border-radius:6px;background:var(--deep)}
+.drag-tip{display:flex;align-items:center;justify-content:center;height:56px;font-size:13px;font-weight:640;gap:7px;text-align:center;padding:3px var(--pad);flex:none;color:var(--ember);border-top:1px solid var(--hair)}
+.held{display:flex;align-items:center;width:100%;gap:12px;font-size:13px;letter-spacing:-.02em;color:#202b27;background:var(--action);text-align:left;border-radius:10px;padding:5px 13px}
 .held>span{min-width:0}
 .held b,.held small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.held small{color:#624332;font-size:11.5px}
-.held .emblem{--warm:#b94f24;width:24px;height:24px}
+.held small{color:#303236;font-size:11.5px}
+.held .emblem{--warm:var(--deep);width:24px;height:24px}
 @container(max-width:355px){
   .ghost{gap:7px;padding-left:10px}.ghost .copy-ghost b{font-size:14px}.ghost>.emblem{width:21px;height:21px}
   .held{gap:7px;padding-inline:9px}.held small{font-size:10.8px}
@@ -144,8 +144,8 @@
 .feed h2:has(+.retiring:last-child){opacity:.42}
 .snack{display:flex;align-items:center;justify-content:center;border-radius:24px;min-height:44px;color:#eef3ec;background:#1a2928fa;box-shadow:0 6px 21px -5px #06151885;gap:12px;padding:0 4px 0 15px;position:absolute;margin:0;font-size:12px;max-width:calc(100% - 24px);z-index:5;white-space:nowrap;animation:notify .23s ease-out}
 .snack>span{min-width:0;white-space:normal;line-height:1.32;text-box:normal;text-align:center;text-wrap:balance}
-.snack button{flex:none;color:#ffb589;margin:0;padding:0 12px 0 10px;gap:7px;min-height:44px;border-radius:22px;font-size:13px;font-weight:720}
-.snack button:hover{background:#ffbb830d}
+.snack button{flex:none;color:var(--ember);margin:0;padding:0 12px 0 10px;gap:7px;min-height:44px;border-radius:22px;font-size:13px;font-weight:720}
+.snack button:hover{background:var(--mist)}
 .snack button svg{width:16px;height:16px;stroke-width:2}
 .android .space>.snack{left:50%;translate:-50% 0;width:max-content}
 
@@ -207,7 +207,7 @@
 .feed .row .task-note,.android .feed .row .task-note{font-size:13px;letter-spacing:0;line-height:1.4;text-align:left}
 .row .words,.history .row .task-name{position:relative;top:-.08em}
 .history .row .task-name{text-decoration:line-through}
-.desktop .row+.row:before{--row-start:calc(2 * var(--axis) + var(--word-gap));content:"";position:absolute;top:-.5px;height:1px;left:var(--row-start);right:var(--row-start);background:#ffffff17}
+.desktop .row+.row:before{--row-start:calc(2 * var(--axis) + var(--word-gap));content:"";position:absolute;top:-.5px;height:1px;left:var(--row-start);right:var(--row-start);background:var(--hair)}
 .desktop .row.retiring:before,.desktop .row.retiring+.row:before{opacity:0}
 .feed h2,.android .feed h2{color:var(--muted);gap:16px;margin:21px 0 8px;line-height:1.4}
 .feed h2:after{opacity:.85}
@@ -228,11 +228,11 @@
 .footer .actions .icon{width:38px;height:38px;margin:0}
 .footer .actions .add{margin-right:2px}
 .footer .icon[data-do=pin] svg{width:20px;height:20px}
-.footer .icon[data-do=pin][aria-pressed=true] path{fill:#ff945d36}
+.footer .icon[data-do=pin][aria-pressed=true] path{fill:color-mix(in srgb,var(--ember) 22%,transparent)}
 .footer .snack{position:static;background:none;box-shadow:none;padding:0;gap:14px;min-height:40px;
   color:#c1cbc6;font-size:12px;margin:0;min-width:0}
-.footer .snack button{color:#ffb589;background:#ff98500d}
-.footer .snack button:hover{background:#ff985020}
+.footer .snack button{color:var(--ember);background:var(--mist)}
+.footer .snack button:hover{background:var(--wash)}
 .footer .snack>span{min-width:min-content;overflow-wrap:normal}
 /* Keep the history icon and the three actions stationary while undo is available. */
 .footer:has(.snack) .old{width:44px;padding:0}
@@ -279,11 +279,11 @@
 .pile .ghost:not(.lead){min-height:70px}
 .ghost:not(.lead) .copy-ghost,.held>span{display:grid;gap:4px;line-height:1.3}
 .ghost.lead .grip{position:absolute;height:20px;top:var(--lead-top);right:calc(var(--axis) - 9.5px)}
-.ghost.lead .disc-back{background:#ff743b}
-.ghost.lead .task-note{color:#644632}
+.ghost.lead .disc-back{background:var(--sunlit)}
+.ghost.lead .task-note{color:#303236}
 .ghost.lead .num{font:740 12px/1.35 var(--type);letter-spacing:.03em}
-.ghost.lead .kicker{color:#594535}
-.ghost.lead .seal{color:var(--ink)}
+.ghost.lead .kicker{color:#303236}
+.ghost.lead .seal{color:#202b27;--edge:#202b27}
 .ghost.lead .task-text{line-height:1.2}
 .desktop .drag-tip{height:65px}
 .desktop .ghost+.row:before{display:none}

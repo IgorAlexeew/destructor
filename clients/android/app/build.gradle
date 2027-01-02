@@ -73,9 +73,65 @@ abstract class WidgetIcons extends DefaultTask {
     }
 }
 
+// Share the colour catalogue with the editor. RemoteViews can only reference
+// compiled shapes in the launcher, even when the application is not running.
+abstract class WidgetPalettes extends DefaultTask {
+    @InputFile @PathSensitive(PathSensitivity.NONE) abstract RegularFileProperty getCatalog()
+    @OutputDirectory abstract DirectoryProperty getResourcesDir()
+
+    @TaskAction void render() {
+        def source = catalog.get().asFile.getText('UTF-8')
+        def data = new groovy.json.JsonSlurper().parseText(source.substring(source.indexOf('{'), source.lastIndexOf('}') + 1))
+        def root = resourcesDir.get().asFile
+        def drawables = new File(root, 'drawable')
+        def values = new File(root, 'values')
+        drawables.mkdirs()
+        values.mkdirs()
+        def entries = new StringBuilder('<resources>\n')
+        def array = { name, items, type = 'array' ->
+            entries.append("    <$type name=\"$name\" translatable=\"false\">" +
+                    items.collect { "<item>$it</item>" }.join('') + "</$type>\n")
+        }
+        def themes = [:]
+        data.themes.each { key, theme ->
+            ['dark', 'light'].each { mode ->
+                def colors = theme[mode]
+                def id = "${key}_$mode"
+                new File(drawables, "panel_${id}.xml").setText("""<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <corners android:radius="23dp"/>
+    <gradient android:startColor="${colors.start}" android:endColor="${colors.end}" android:angle="315"/>
+    <stroke android:width="0.5dp" android:color="${mode == 'dark' ? '#61FFFFFF' : '#B8FFFFFF'}"/>
+</shape>""", 'UTF-8')
+                new File(drawables, "priority_${id}.xml").setText("""<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <corners android:radius="13dp"/>
+    <solid android:color="${colors.paper}"/>
+    <stroke android:width="0.5dp" android:color="#3FFFFFFF"/>
+</shape>""", 'UTF-8')
+                themes[id] = colors
+            }
+        }
+        def keys = themes.keySet().sort()
+        array('widget_themes', keys, 'string-array')
+        array('widget_panels', keys.collect { "@drawable/panel_$it" })
+        array('widget_cards', keys.collect { "@drawable/priority_$it" })
+        array('widget_text', keys.collect { themes[it].fg })
+        array('widget_lead', keys.collect { themes[it].ink })
+        def accents = data.accents.keySet().sort()
+        array('widget_accents', accents, 'string-array')
+        ['bright', 'deep', 'sun'].each { tone ->
+            array("widget_$tone", accents.collect { data.accents[it][tone] })
+        }
+        new File(values, 'widget_palettes.xml').setText(entries.append('</resources>').toString(), 'UTF-8')
+    }
+}
+
 androidComponents.onVariants(androidComponents.selector().all()) { variant ->
     def icons = tasks.register("generate${variant.name.capitalize()}WidgetIcons", WidgetIcons) {
         catalog.set(layout.projectDirectory.file('../../ui/icon-paths.js'))
     }
+    def palettes = tasks.register("generate${variant.name.capitalize()}WidgetPalettes", WidgetPalettes) {
+        catalog.set(layout.projectDirectory.file('../../ui/palettes.js'))
+    }
     variant.sources.res.addGeneratedSourceDirectory(icons, { it.resourcesDir })
+    variant.sources.res.addGeneratedSourceDirectory(palettes, { it.resourcesDir })
 }

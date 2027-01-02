@@ -1,14 +1,20 @@
 import { call, on, isWindows } from './platform.js';
 import { bindWidgetPreview, widgetPreview } from './widget-preview.js';
 import { icon, labelText, papers, northArt } from './artwork.js';
+import { palettes } from './palettes.js';
+import { shade } from './view.js';
 
-const themes = { night:'Ночь', frost:'Иней', pine:'Хвоя' };
+const { themes, accents } = palettes;
+const modes = { dark:'Тёмный', light:'Светлый' };
 const limit = isWindows ? 34 : 22;
 
 export function preferences(value) {
   const level = value?.transparency;
+  const theme = Object.hasOwn(themes, value?.theme) ? value.theme : 'night';
   return {
-    theme:Object.hasOwn(themes, value?.theme) ? value.theme : 'night',
+    theme,
+    mode:Object.hasOwn(modes, value?.mode) ? value.mode : theme === 'frost' ? 'light' : 'dark',
+    accent:Object.hasOwn(accents, value?.accent) ? value.accent : 'orange',
     transparent:value?.transparent === true,
     transparency:Number.isInteger(level) && level > 0 && level <= limit ? level : isWindows ? 30 : 16
   };
@@ -19,9 +25,27 @@ function tint(node, appearance) {
   node.style.setProperty('--opacity', (100 - amount) / 100);
 }
 
+function paintTheme(node, theme, mode) {
+  node.dataset.theme = theme;
+  node.dataset.mode = mode;
+  for (const [name,color] of Object.entries(themes[theme][mode]))
+    node.style.setProperty('--' + name, color);
+}
+
 export function previewPanel(root, appearance, native = true) {
-  if (!isWindows) return;
-  root.dataset.theme = appearance.theme;
+  if (root.dataset.accent !== appearance.accent) {
+    root.dataset.accent = appearance.accent;
+    const {bright, deep, sun} = accents[appearance.accent];
+    root.style.setProperty('--accent', bright);
+    root.style.setProperty('--deep', deep);
+    root.style.setProperty('--sunlit', sun);
+  }
+  if (!isWindows) {
+    if (appearance.backdrop) root.dataset.backdrop = appearance.backdrop;
+    return;
+  }
+  if (root.dataset.theme !== appearance.theme || root.dataset.mode !== appearance.mode)
+    paintTheme(root, appearance.theme, appearance.mode);
   tint(root, appearance);
   if (native) call('previewAppearance', appearance).catch(() => setGlassAvailable(false));
 }
@@ -31,24 +55,36 @@ function setGlassAvailable(available) {
 }
 on('glassAvailable', setGlassAvailable);
 
-function themeChoice([key, name], draft) {
-  const input = `<input type="radio" name="theme" value="${key}" ${key === draft.theme ? 'checked' : ''}>`;
-  if (!isWindows) return `<label class="theme-option">
-    ${input}<span class="theme-dot" data-theme="${key}">${icon('check')}</span>${labelText(name)}</label>`;
-  return `<label class="theme-option">
-    ${input}
-    <span class="theme-sample" aria-hidden="true">${northArt(draft.backdrop, true)}
-      <span data-theme="${key}" class="mini-panel">
-        <svg viewBox="0 0 96 58">
-          <rect x="7" y="6" width="82" height="25" rx="6" fill="var(--paper)"/>
-          <circle cx="76" cy="18.5" r="6.5" fill="var(--accent)"/>
-          <path d="M15 16h31m-31 6h19" stroke="var(--ink)" stroke-width="3.3"/>
-          <path d="M10 40h2m8 0h44M10 49h2m8 0h30" stroke="var(--fg)" stroke-width="3"/>
-        </svg>
-      </span>
-    </span>
-    <span class="theme-label">${icon('check') + labelText(name)}</span>
+function themePicker(draft) {
+  const mode = ([key, name]) => `<label class="mode-option">
+    <input type="radio" name="mode" value="${key}" ${key === draft.mode ? 'checked' : ''}>
+    ${icon(key) + labelText(name)}
   </label>`;
+  const choice = ([key, {name}]) => `<label class="theme-option">
+    <input type="radio" name="theme" value="${key}" ${key === draft.theme ? 'checked' : ''}>
+    <span class="theme-dot" aria-hidden="true" data-theme="${key}">${icon('check')}</span>
+    ${labelText(name)}
+  </label>`;
+  return `<fieldset class="themes">
+    <legend>${isWindows ? 'Тема панели' : 'Тема виджета'}</legend>
+    <div class="mode-options" role="radiogroup" aria-label="Режим">
+      ${Object.entries(modes).map(mode).join('')}
+    </div>
+    <div class="theme-options" role="radiogroup" aria-label="Палитра">
+      ${Object.entries(themes).map(choice).join('')}
+    </div>
+  </fieldset>`;
+}
+
+function accentPicker(draft) {
+  const choice = ([key, {name, bright}]) => `<label class="accent-option" style="--swatch:${bright}" title="${name}">
+      <input type="radio" name="accent" value="${key}" aria-label="${name}" ${key === draft.accent ? 'checked' : ''}>
+      <span>${icon('check')}</span>
+    </label>`;
+  return `<div class="accent-heading"><h3>Акцент</h3><span data-accent-name>${accents[draft.accent].name}</span></div>
+    <div class="accent-options" role="radiogroup" aria-label="Цвет акцента">
+      ${Object.entries(accents).map(choice).join('')}
+    </div>`;
 }
 
 function wallpapers(draft) {
@@ -61,25 +97,25 @@ function controls(draft) {
   return `<header><h2 id="appearance-title">${isWindows ? 'Оформление панели' : 'Оформление'}</h2>
       <button type="button" data-dismiss aria-label="Закрыть без изменений">${icon('close')}</button></header>
     <div class="settings">
-      ${isWindows ? '' : widgetPreview(draft.backdrop)}
-      <fieldset class="themes">
-        <legend>${isWindows ? 'Тема' : 'Тема виджета'}</legend>
-        <div class="theme-options">${Object.entries(themes).map(item=>themeChoice(item,draft)).join('')}</div>
-      </fieldset>
-      <label class="glass-toggle">${labelText(isWindows ? 'Прозрачность' : 'Прозрачность виджета')}
-        <input type="checkbox" role="switch" name="transparent" ${draft.transparent ? 'checked' : ''}>
-      </label>
-      <div class="level">
-        <input type="range" min="1" max="${limit}" value="${draft.transparency}" name="transparency" aria-label="Уровень прозрачности">
-        <output></output>
+      ${isWindows ? '' : `<div class="sample-area">${widgetPreview(draft.backdrop)}</div>`}
+      <div class="settings-body">
+        ${themePicker(draft)}
+        ${accentPicker(draft)}
+        <label class="glass-toggle">${labelText(isWindows ? 'Прозрачность' : 'Прозрачность виджета')}
+          <input type="checkbox" role="switch" name="transparent" ${draft.transparent ? 'checked' : ''}>
+        </label>
+        <div class="level">
+          <input type="range" min="1" max="${limit}" value="${draft.transparency}" name="transparency" aria-label="Уровень прозрачности">
+          <output></output>
+        </div>
+        ${isWindows ? `<p class="unavailable">Сейчас фон останется непрозрачным. Для эффекта нужна Windows 11 версии 22H2 или новее с включённой прозрачностью.</p>` :
+          `${wallpapers(draft)}
+           <button type="button" class="auto-permission" hidden>
+             <span>${icon('update') + labelText('Автообновление')}</span><span class="permission-state"></span>
+           </button>
+           <button type="button" class="account" data-account>${icon('account') + labelText('Учётная запись')}</button>`}
+        <p role="alert" hidden>Не удалось сохранить оформление. Попробуй ещё раз.</p>
       </div>
-      ${isWindows ? `<p class="unavailable">Сейчас фон останется непрозрачным. Для эффекта нужна Windows 11 версии 22H2 или новее с включённой прозрачностью.</p>` :
-        `${wallpapers(draft)}
-         <button type="button" class="auto-permission" hidden>
-           <span>${icon('update') + labelText('Автообновление')}</span><span class="permission-state"></span>
-         </button>
-         <button type="button" class="account" data-account>${icon('account') + labelText('Учётная запись')}</button>`}
-      <p role="alert" hidden>Не удалось сохранить оформление. Попробуй ещё раз.</p>
     </div>
     <div class="confirm">
       <button type="button" data-dismiss class="minor">${labelText('Отмена')}</button>
@@ -118,6 +154,11 @@ export function chooseAppearance(root, dev) {
   const warning = dialog.querySelector('[role=alert]');
   const scenery = root.querySelector('.scenery use');
 
+  function updateSwatches() {
+    for (const swatch of dialog.querySelectorAll('.theme-dot'))
+      paintTheme(swatch, swatch.dataset.theme, draft.mode);
+  }
+
   function updateLevel() {
     slider.disabled = !draft.transparent;
     slider.setAttribute('aria-valuetext', draft.transparency + '%');
@@ -129,14 +170,23 @@ export function chooseAppearance(root, dev) {
   function changePaper(key) {
     if (!Object.hasOwn(papers, key)) return;
     draft.backdrop = key;
+    root.dataset.backdrop = key;
     scenery?.setAttribute('href', '#bg-' + key);
-    for (const use of dialog.querySelectorAll('.theme-sample use,.widget-preview .swatch use')) use.setAttribute('href', '#bg-' + key);
+    for (const use of dialog.querySelectorAll('.widget-preview .swatch use')) use.setAttribute('href', '#bg-' + key);
     for (const button of dialog.querySelectorAll('[data-paper]'))
       button.setAttribute('aria-pressed', String(button.dataset.paper === key));
   }
 
   dialog.oninput = ({target}) => {
+    if (target.name === 'mode') {
+      draft.mode = target.value;
+      updateSwatches();
+    }
     if (target.name === 'theme') draft.theme = target.value;
+    if (target.name === 'accent') {
+      draft.accent = target.value;
+      dialog.querySelector('[data-accent-name]').textContent = accents[draft.accent].name;
+    }
     if (target.name === 'transparent') draft.transparent = target.checked;
     if (target === slider) draft.transparency = slider.valueAsNumber;
     updateLevel();
@@ -170,19 +220,26 @@ export function chooseAppearance(root, dev) {
     }
   };
 
+  updateSwatches();
   updateLevel();
   root.append(dialog);
   dialog.showModal();
+  const settings = dialog.querySelector('.settings');
+  settings.onscroll = () => shade(settings);
+  const edges = new ResizeObserver(() => shade(settings));
+  edges.observe(settings);
+  for (const section of settings.children) edges.observe(section);
   if (!isWindows) {
     bindWidgetPreview(dialog, dev, draft);
     bindUpdatePermission(dialog);
   }
-  if (isWindows) dialog.querySelector('input:checked').focus({ preventScroll:true });
+  if (isWindows) dialog.querySelector('[name=theme]:checked').focus({ preventScroll:true });
   return new Promise(resolve => {
     dialog.onclose = () => {
+      edges.disconnect();
       dialog.remove();
       if (dialog.returnValue !== 'saved') {
-        previewPanel(root, dev.appearance);
+        previewPanel(root, { ...dev.appearance, backdrop:dev.backdrop });
         scenery?.setAttribute('href', '#bg-' + dev.backdrop);
       }
       resolve(dialog.returnValue);

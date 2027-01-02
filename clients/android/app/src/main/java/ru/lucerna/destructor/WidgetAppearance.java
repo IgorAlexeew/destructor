@@ -1,25 +1,32 @@
 package ru.lucerna.destructor;
 
 import android.content.SharedPreferences;
-import android.widget.RemoteViews;
 import org.json.JSONException;
 import org.json.JSONObject;
 
-// The launcher renders RemoteViews in its own process. Only the background image
-// is translucent. The title, action targets and priority card stay opaque.
-record WidgetAppearance(String theme, boolean transparent, int transparency) {
-    private static final WidgetAppearance DEFAULT = new WidgetAppearance("night", false, 16);
+// Preferences are local to the device and survive account changes.
+record WidgetAppearance(String theme, String mode, boolean transparent, int transparency, String accent) {
+    private static final WidgetAppearance DEFAULT = new WidgetAppearance("night", "dark", false, 16, "orange");
 
     WidgetAppearance {
-        if (!("night".equals(theme) || "pine".equals(theme) || "frost".equals(theme)) ||
+        if (theme == null || !theme.matches("night|pine|frost|coal|stone|ochre|sea|plum|clay") ||
+                !("dark".equals(mode) || "light".equals(mode)) ||
+                accent == null || !accent.matches("orange|sand|sage|sky|lilac|rose|silver") ||
                 transparency < 1 || transparency > 22) throw new IllegalArgumentException();
+    }
+
+    // Before the mode selector, only Frost used a light background.
+    static String originalMode(String theme) {
+        return "frost".equals(theme) ? "light" : "dark";
     }
 
     static WidgetAppearance read(SharedPreferences preferences) {
         try {
-            return new WidgetAppearance(preferences.getString("widgetTheme", DEFAULT.theme),
+            String theme = preferences.getString("widgetTheme", DEFAULT.theme);
+            return new WidgetAppearance(theme, preferences.getString("widgetMode", originalMode(theme)),
                     preferences.getBoolean("widgetTransparent", DEFAULT.transparent),
-                    preferences.getInt("widgetTransparency", DEFAULT.transparency));
+                    preferences.getInt("widgetTransparency", DEFAULT.transparency),
+                    preferences.getString("accent", DEFAULT.accent));
         } catch (ClassCastException | IllegalArgumentException damaged) {
             return DEFAULT;
         }
@@ -28,54 +35,18 @@ record WidgetAppearance(String theme, boolean transparent, int transparency) {
     static WidgetAppearance parse(JSONObject input) throws JSONException {
         if (!(input.get("transparent") instanceof Boolean) || !(input.get("transparency") instanceof Integer))
             throw new IllegalArgumentException();
-        return new WidgetAppearance(input.getString("theme"), input.getBoolean("transparent"),
-                input.getInt("transparency"));
+        String theme = input.getString("theme");
+        return new WidgetAppearance(theme, input.optString("mode", originalMode(theme)), input.getBoolean("transparent"),
+                input.getInt("transparency"), input.optString("accent", DEFAULT.accent));
     }
 
     JSONObject json() throws JSONException {
-        return new JSONObject().put("theme", theme).put("transparent", transparent).put("transparency", transparency);
+        return new JSONObject().put("theme", theme).put("mode", mode).put("accent", accent)
+                .put("transparent", transparent).put("transparency", transparency);
     }
 
     void save(SharedPreferences.Editor editor) {
-        editor.putString("widgetTheme", theme).putBoolean("widgetTransparent", transparent)
-                .putInt("widgetTransparency", transparency);
-    }
-
-    private record Palette(int panel, int priority, int chip, int text, int lead, int icon, int accent) {}
-
-    private Palette palette() {
-        return switch (theme) {
-            case "frost" -> new Palette(R.drawable.widget_frost, R.drawable.priority_frost, R.drawable.pill_frost,
-                    0xff132526, 0xfffcfcf6, 0xff152f2b, 0xffc44814);
-            case "pine" -> new Palette(R.drawable.widget_pine, R.drawable.priority_pine, R.drawable.pill_pine,
-                    0xfff0f7ec, 0xff132e27, 0xffe1f4dd, 0xffff975b);
-            default -> new Palette(R.drawable.widget_panel, R.drawable.priority, R.drawable.pill,
-                    0xfff3f7fa, 0xff192733, 0xffe5edf4, 0xffff9657);
-        };
-    }
-
-    void apply(RemoteViews views) {
-        Palette colors = palette();
-        views.setImageViewResource(R.id.widget_backdrop, colors.panel);
-        views.setInt(R.id.widget_backdrop, "setImageAlpha", transparent ? Math.round(255 * (100 - transparency) / 100f) : 255);
-        views.setInt(R.id.lead, "setBackgroundResource", colors.priority);
-        views.setInt(R.id.widget_chip, "setBackgroundResource", colors.chip);
-        views.setInt(R.id.widget_add, "setBackgroundResource", colors.chip);
-        views.setInt(R.id.widget_add, "setColorFilter", colors.text);
-        views.setInt(R.id.widget_mark, "setColorFilter", colors.accent);
-        views.setInt(R.id.widget_next, "setColorFilter", colors.text);
-        views.setInt(R.id.icon0, "setColorFilter", colors.lead);
-        views.setTextColor(R.id.title0, colors.lead);
-        views.setInt(R.id.stack_icon, "setColorFilter", colors.lead);
-        views.setTextColor(R.id.stack_title, colors.lead);
-        views.setTextColor(R.id.widget_label, colors.text);
-        views.setTextColor(R.id.count, colors.text);
-        views.setInt(R.id.ridge, "setColorFilter", colors.icon);
-    }
-
-    void applyRow(RemoteViews row) {
-        Palette colors = palette();
-        row.setInt(R.id.row_icon, "setColorFilter", colors.icon);
-        row.setTextColor(R.id.row_title, colors.text);
+        editor.putString("widgetTheme", theme).putString("widgetMode", mode).putBoolean("widgetTransparent", transparent)
+                .putInt("widgetTransparency", transparency).putString("accent", accent);
     }
 }

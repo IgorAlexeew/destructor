@@ -1,27 +1,40 @@
-.android .glass{background:#142025}
+.android{
+  --floor:16 30 30;--ceiling:11 26 28;--sheet:#17201f;--soft-text:#c0cec9;
+  --floor-color:rgb(var(--floor));--sky:rgb(var(--ceiling));
+}
+.android[data-backdrop=mist]{--floor:30 32 35;--ceiling:24 25 27;--sheet:#27292d}
+.android[data-backdrop=graphite]{--floor:24 26 29;--ceiling:20 22 24;--sheet:#232528}
+.android[data-backdrop=dunes]{--floor:40 35 33;--ceiling:30 26 24;--sheet:#342d29;--soft-text:#d4c9bf;
+  --fg:#faf6f0;--paper:#f6ebdd;--ink:#332a23}
+.android:is([data-backdrop=mist],[data-backdrop=graphite]){--soft-text:#c6c8cc;
+  --fg:#f4f4f5;--paper:#eeeeef;--ink:#212326}
+.android .glass{background:var(--sky)}
 .android .scenery{--sky-top:18px;position:absolute;inset:var(--sky-top) 0 0;mask-image:linear-gradient(transparent,black 29px);width:100%;height:calc(100% - var(--sky-top));stroke:none;pointer-events:none;z-index:-3}
 /* Keep the detailed landscape on its own layer during list transitions. */
 .android .scenery{transform:translateZ(0)}
 .android .glass:has(.network) .scenery{--sky-top:58px}
-.android .glass:before{content:"";position:absolute;inset:0;background:linear-gradient(180deg,#0b171c84 0,#09191ea8 54px,#11212873 70px,#15222600 101px,#14222600 29%,#111d2085 42%,#0e191cd6 57%,#0f191ce6 83%,#101918f5 100%);pointer-events:none;z-index:-2}
-.android .surface{background:transparent;--pad:18px;--muted:#c0cec9}
+.android .glass:before{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgb(var(--ceiling) / .52) 0,rgb(var(--ceiling) / .68) 54px,rgb(var(--floor) / .45) 70px,transparent 101px,transparent 29%,
+    rgb(var(--floor) / .53) 42%,rgb(var(--floor) / .85) 57%,var(--sky) 100%);pointer-events:none;z-index:-2}
+.android .surface{background:transparent;--pad:18px;--muted:var(--soft-text)}
 .mobile-view{display:flex;flex-direction:column;flex:1;min-height:0}
 .mobile-head,.android .drag-tip{height:60px;padding:0 calc(var(--pad) - 6px);display:flex;align-items:center;justify-content:space-between;flex:none;color:white;border:0}
 .mobile-head button{height:44px;padding:0 13px 0 12px;gap:9px;font-size:13px;font-weight:690;letter-spacing:-.01em;border-radius:20px;text-shadow:0 1px 6px #001312a0}
 .mobile-head button:hover{background:#14232830}
 .mobile-head svg{width:18px;height:18px;stroke-width:1.9;filter:drop-shadow(0 1px 4px #10222170)}
-.android .drag-tip{justify-content:center;text-shadow:0 1px 3px #14261d;background:#0d1e20a8}
-.android .network{background:#0d1c20d9;min-height:44px}
+.android .drag-tip{justify-content:center;text-shadow:0 1px 3px #14261d;background:rgb(var(--ceiling) / .66)}
+.android .network{background:rgb(var(--ceiling) / .85);min-height:44px}
 .android .space{--sky-gap:clamp(66px,27cqw,97px);isolation:isolate}
 .android .sky-shade{position:absolute;inset:0;z-index:-1;pointer-events:none;opacity:0;
-  background:linear-gradient(180deg,#0a1b1ef5,#0b1a1ce6 110px,transparent 55%);
+  background:linear-gradient(180deg,var(--sky),rgb(var(--ceiling) / .92) 110px,transparent 55%);
   transition:opacity .15s ease-out}
 .android .space .feed{padding-top:var(--sky-gap);padding-bottom:10px;scrollbar-width:none}
-.android .network+.space .mobile-head,.android .network+.space .editor .confirm{background:linear-gradient(180deg,#0d1d23c7,#0d1d2377 69%,transparent)}
+.android .network+.space .mobile-head,.android .network+.space .editor .confirm{background:linear-gradient(180deg,rgb(var(--ceiling) / .8),rgb(var(--ceiling) / .48) 69%,transparent)}
 .android .network+.space .editor .confirm{padding-top:12px;margin-inline:calc(-1 * var(--pad));padding-inline:var(--pad)}
 .android .edit-main{margin-inline:calc(-1 * var(--pad))}
 .android .network+.space{--sky-gap:clamp(28px,calc(27cqw - 44px),53px)}
 .android .hero{min-height:167px;padding:16px 18px 15px;box-shadow:0 12px 22px -14px #0317218a;border-radius:17px}
+.android .hero:not(.ghost){background:linear-gradient(125deg,var(--paper),color-mix(in srgb,var(--paper) 94%,var(--accent)))}
+.android .hero .seal{--edge:var(--ink);--ground:var(--paper)}
 .android .hero .task-text{padding:7px 0 5px}
 .android .hero .seal{top:50px;bottom:6px}
 .android .hero .task-name{font-size:clamp(21px,7.63cqw,29px)}
@@ -31,22 +44,26 @@
 .android .row{min-height:58px;gap:10px;border:0}
 .android .row .task-name{font-size:15.5px;font-weight:640;letter-spacing:-.026em}
 .android .row .task-note{font-size:13px;letter-spacing:-.012em}
-.android .row .handle{color:#a7b9b3}
-.android .row .seal{--edge:#e0e9e4}
+.android .row .handle{color:var(--muted)}
+.android .row .seal{--edge:var(--fg)}
 .android .pile .row{min-height:68px}
-.android .pile .remind{min-height:52px;background:#172827fa;color:#f6faf8;border:1px solid #ffffff14}
-.android .history .task-name{color:#d0dfd9}
+.android .pile .remind{min-height:52px;background:var(--sheet);color:var(--fg);border:1px solid #ffffff14}
+.android .history .task-name{color:var(--muted)}
 /* One stationary scrim behind both pages. Edge fades never mask the scrolling layer. */
-.android .viewport{background:linear-gradient(transparent calc(var(--sky-gap) - 46px),#102022ce var(--sky-gap),#101e1e calc(var(--sky-gap) + 52px))}
+.android .viewport{background:linear-gradient(transparent calc(var(--sky-gap) - 46px),rgb(var(--floor) / .82) var(--sky-gap),var(--floor-color) calc(var(--sky-gap) + 52px))}
 .android .viewport::before,.android .viewport::after{content:"";position:absolute;left:0;right:0;
   pointer-events:none;z-index:1;opacity:0;transition:opacity .15s}
-.android .viewport::before{top:0;height:22px;background:linear-gradient(#0b1a1c,transparent)}
-.android .viewport::after{bottom:0;height:14px;background:linear-gradient(transparent,#101e1e)}
+.android .viewport::before{top:0;height:22px;background:linear-gradient(var(--sky),transparent)}
+.android .viewport::after{bottom:0;height:14px;background:linear-gradient(transparent,var(--floor-color))}
 .android .viewport:has(.feed.scrolled:not([inert]))::before,
 .android .viewport:has(.feed.more:not([inert]))::after{opacity:1}
 .android .feed.history h2{margin-top:5px;color:#f4f6ef;text-shadow:0 1px 4px #091a16}
 .android .blank{color:#f3f6f0;text-shadow:0 1px 6px #132626}
-.android .mobile-dock{display:flex;gap:11px;flex:none;align-items:center;padding:13px var(--pad) 8px;background:linear-gradient(#101e1e,#0f191a)}
+.android .mobile-dock{display:flex;gap:11px;flex:none;align-items:center;padding:13px var(--pad) 8px;background:linear-gradient(var(--floor-color),var(--sky))}
+.android .snack{background:var(--sheet);color:var(--fg)}
+.android .route.split .destination{background:color-mix(in srgb,var(--floor-color) 92%,white);color:var(--fg)}
+.android .route.split .destination>.print{--snow:var(--floor-color);--rock:var(--muted);--sun:var(--muted)}
+.android .route.split .daylight .print{--rock:var(--ink)}
 .mobile-dock .route{margin:0;min-width:0;flex:1}
 .mobile-dock .route.split{gap:9px;grid-template-columns:1.08fr 1fr}
 .mobile-dock .route .destination{min-height:69px;padding:11px 12px;gap:6px;border-radius:13px}
@@ -59,7 +76,7 @@
 .mobile-dock:has(.add) .route .print{width:78%;max-height:65%;right:0}
 .mobile-dock:has(.add) .route .amount{font-size:10px;opacity:.92}
 @container(max-width:335px){.mobile-dock:has(.add) .route .amount{display:none}}
-.android .sheet{background:linear-gradient(180deg,transparent 93px,#10201f20 116px,#101e1dda 159px,#101e1df8 181px,#111c1df6 260px);padding-top:0}
+.android .sheet{background:linear-gradient(180deg,transparent 93px,rgb(var(--floor) / .12) 116px,rgb(var(--floor) / .86) 159px,rgb(var(--floor) / .98) 181px,var(--sky) 260px);padding-top:0}
 .android .editor .confirm{order:-1;padding:10px 0 8px;align-items:center}
 .android .confirm .minor{background:transparent;min-height:44px;text-align:left;justify-content:flex-start;min-width:0;margin-right:auto;font-size:14px;font-weight:680;color:var(--fg)}
 .android .editor .confirm .minor{text-shadow:0 1px 6px #142222}
@@ -77,7 +94,7 @@
 .choices .sample i svg{width:14px;height:14px;stroke-width:2.4}
 .choices button:hover .sample{border-color:#ffffff73}
 .choices [aria-pressed=true]{color:var(--fg)}
-.choices [aria-pressed=true] .sample{outline:2px solid var(--paper);outline-offset:1px}
+.choices [aria-pressed=true] .sample{outline:2px solid var(--accent);outline-offset:1px}
 .choices [aria-pressed=true] i{display:grid}
 @container(max-width:343px){
  .android .space{--pad:15px}
@@ -108,3 +125,49 @@
 
 .android .mobile-head{padding-inline:calc(var(--pad) - 8px)}
 .mobile-head button{gap:9px;letter-spacing:0}
+/* On phones with large type, give the task full width below the completion icon. */
+.android[data-large] .mobile-head .paper-choice .ink,
+.android[data-large] .space>.snack>span{
+  position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)
+}
+.android[data-large] .mobile-head .paper-choice{width:44px;padding:0}
+.android[data-large] .mobile-head .paper-choice svg{
+  width:23px;height:23px
+}
+.android[data-large] .space>.snack{padding-inline:6px}
+.android[data-large] .mobile-dock .route .amount{display:none}
+.android[data-large] .mobile-dock .route .destination{min-height:84px}
+.android[data-large] .mobile-dock .route .print{max-height:42px}
+.android[data-large] .mobile-dock .route .label{font-size:13px}
+.android[data-large] .mobile-dock .add{width:48px;height:48px}
+.android[data-large] .surface .hero{
+  --rail:52px;--lead-top:8px;
+  grid-template-areas:"kicker mark" "copy copy";
+  grid-template-columns:minmax(0,1fr) 54px;gap:12px;padding-bottom:20px
+}
+.android[data-large] .hero .kicker{padding-left:0;gap:8px}
+.android[data-large] .hero .seal{margin-right:32px;width:50px;justify-self:end}
+.android[data-large] .hero .handle{right:0}
+.android[data-large] .hero .vignette{height:80px;width:116px;top:0;right:30px}
+.android[data-large] .hero .disc-back{width:30%;right:17%;bottom:40%}
+.android[data-large] .hero .task-name{font-size:clamp(18px,5.75cqw,23px)}
+.android[data-large] .hero .task-note{-webkit-line-clamp:3}
+.android[data-large] .hero .task-text{align-self:center}
+.android[data-large] .mobile-dock .add svg{width:25px;height:25px}
+.android[data-large=narrow] .mobile-dock{gap:7px}
+.android[data-large=narrow] .mobile-dock .route.split{gap:7px;grid-template-columns:1.28fr 1fr}
+.android[data-large=narrow] .mobile-dock .route .label{font-size:12px}
+.android[data-large=narrow] .mobile-dock .route .destination{padding-inline:7px}
+.android[data-large=narrow] .mobile-dock .route .print{max-height:38px}
+.android[data-large=narrow] .hero .kicker{gap:6px;letter-spacing:.07em}
+.android[data-large=narrow] .hero .task-name{font-size:17px}
+.android[data-large] .mobile-dock .route .landing{font-size:10px;padding-inline:5px}
+.android[data-large] .mobile-dock .landing svg{display:none}
+.android[data-large=narrow] .editor .confirm :is(.commit,.minor){font-size:12.5px}
+.android[data-large=narrow] .editor .commit{padding-inline:11px}
+.android[data-large=narrow] .editor .commit svg{display:none}
+.android[data-large] .network time{display:none}
+.android[data-large] .network button{margin-left:auto;width:44px;height:44px}
+.android[data-large] .update .digits{display:none}
+.android[data-large] .update .ink{text-align:center;margin:0}
+.android[data-large] .remind .remind-title .ink{display:none}
