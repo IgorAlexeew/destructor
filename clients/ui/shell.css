@@ -64,15 +64,14 @@ dialog button{border-radius:11px;font-weight:700;min-height:44px;flex:1;font-siz
 dialog button[value=yes]{color:#172223;background:var(--accent)}
 @media(max-height:555px){
   .desktop .route{margin-block:10px}
-  .desktop .route .destination{min-height:70px;padding-block:10px}
+  .desktop .route .destination{min-height:70px;padding:12px}
   .android .space,.android .network+.space{--sky-gap:24px}
   .android .editor{background:linear-gradient(180deg,rgb(var(--ceiling) / .7),var(--floor-color) 100px)}
   .android .editor .edit-main{padding:10px var(--pad) 20px}
   .android .editor .edit-fields{padding-top:3px}
   .android .feed{background-color:rgb(var(--floor) / .92)}
   .android .mobile-dock{padding-block:7px}
-  .android .mobile-dock .destination{min-height:58px}
-  .android .mobile-dock .route-title{min-height:14px}
+  .android .mobile-dock .destination{min-height:58px;padding:9px;gap:4px}
   .android .editor:focus-within+.mobile-dock{display:none}
 }
 @media(max-height:420px){
@@ -82,6 +81,7 @@ dialog button[value=yes]{color:#172223;background:var(--accent)}
   .android .space>.snack{top:2px}
   .android .mobile-dock .destination{min-height:50px}
   .android .mobile-dock .select-mark{display:none}
+  .android .mobile-dock .destination.over .route-title{visibility:hidden}
   .welcome-copy{padding:18px}
   .welcome p{margin-bottom:13px}
 }

@@ -66,13 +66,12 @@
 .android .route.split .daylight .print{--rock:var(--ink)}
 .mobile-dock .route{margin:0;min-width:0;flex:1}
 .mobile-dock .route.split{gap:9px;grid-template-columns:1.08fr 1fr}
-.mobile-dock .route .destination{min-height:69px;padding:11px 12px;gap:6px;border-radius:13px}
+.mobile-dock .route .destination{min-height:69px;padding:12px}
 .mobile-dock .route .label{font-size:14px}
-.mobile-dock .route .amount{font-size:10px;position:relative;top:.09em}
-.mobile-dock .route .select-mark{width:16px;height:16px;left:12px;bottom:11px}
+.mobile-dock .route .select-mark{width:16px;height:16px}
 .mobile-dock .add{margin:0;width:56px;height:56px}
 .mobile-dock .add svg{width:26px;height:26px;stroke-width:1.7}
-.mobile-dock .route .landing{padding:5px 7px;left:6px;bottom:6px;gap:3px}
+.mobile-dock .route .landing{min-height:22px;padding:4px 7px;left:8px;bottom:8px;gap:4px}
 .mobile-dock:has(.add) .route .print{width:78%;max-height:65%;right:0}
 .mobile-dock:has(.add) .route .amount{font-size:10px;opacity:.92}
 @container(max-width:335px){.mobile-dock:has(.add) .route .amount{display:none}}
@@ -103,7 +102,6 @@
  .mobile-dock .add{width:50px;height:50px}
  .mobile-dock .route .destination{min-height:64px;padding:10px;gap:4px}
  .mobile-dock .route .label{font-size:13px}
- .mobile-dock .route .select-mark{left:10px;bottom:9px}
  .mobile-dock .route.split{gap:7px}
  .android .row{gap:7px;min-height:55px}
  .android .row .task-name{font-size:14.5px}
@@ -113,10 +111,9 @@
 @container(max-width:301px){
  .android .space{--pad:12px}
  .mobile-dock .route .amount{display:none}
- .mobile-dock .route .destination{padding-inline:9px}
+ .mobile-dock .route .destination{padding:9px}
  .mobile-dock .add{width:46px;height:46px}
  .android .mobile-dock{gap:8px}
- .mobile-dock .route .select-mark{left:9px;bottom:8px}
  .android .hero{padding:14px 15px}
  .android .row{gap:5px}
  .android .row .task-name{font-size:14px}
@@ -157,7 +154,7 @@
 .android[data-large=narrow] .mobile-dock{gap:7px}
 .android[data-large=narrow] .mobile-dock .route.split{gap:7px;grid-template-columns:1.28fr 1fr}
 .android[data-large=narrow] .mobile-dock .route .label{font-size:12px}
-.android[data-large=narrow] .mobile-dock .route .destination{padding-inline:7px}
+.android[data-large=narrow] .mobile-dock .route .destination{padding:7px}
 .android[data-large=narrow] .mobile-dock .route .print{max-height:38px}
 .android[data-large=narrow] .hero .kicker{gap:6px;letter-spacing:.07em}
 .android[data-large=narrow] .hero .task-name{font-size:17px}

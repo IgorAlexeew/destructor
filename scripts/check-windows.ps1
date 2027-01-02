@@ -2,7 +2,7 @@
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 $start = Join-Path $root 'tests/Destructor.Fixture/bin/Release/net10.0/Destructor.Fixture.dll'
-$smoke = Join-Path $root 'tests/Destructor.Windows.Smoke/bin/Release/net10.0-windows/win-x64/Destructor.Windows.Smoke.exe'
+$smoke = Join-Path $root 'tests/Destructor.Windows.Smoke/bin/Release/net10.0-windows10.0.17763.0/win-x64/Destructor.Windows.Smoke.exe'
 if (!(Test-Path -LiteralPath $start) -or !(Test-Path -LiteralPath $smoke)) {
     throw 'Build the solution in Release before starting Windows checks.'
 }

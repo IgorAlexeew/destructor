@@ -6,6 +6,7 @@ internal sealed class PanelMotion
 {
     private double started, from, duration;
     public double Progress { get; private set; }
+    public double Opacity => Progress * Progress * (3 - 2 * Progress);
     public bool Opening { get; private set; }
     public bool Moving => duration > 0;
     private double Target => Opening ? 1 : 0;
@@ -16,7 +17,7 @@ internal sealed class PanelMotion
         Opening = open;
         from = Progress;
         started = now;
-        duration = animate ? (open ? 144 : 112) * Math.Abs(Target - from) : 0;
+        duration = animate ? (open ? 160 : 128) * Math.Abs(Target - from) : 0;
         if (!Moving) Progress = Target;
     }
 
@@ -24,8 +25,9 @@ internal sealed class PanelMotion
     {
         if (!Moving) return;
         var t = Math.Clamp((now - started) / duration, 0, 1);
-        // Ease the panel in without the large first opacity step of a quadratic ease-out.
-        var eased = Opening ? t + t * t * (1 - t) : t * t * (3 - 2 * t);
+        // Move promptly from the edge and brake into the resting position.
+        // Opacity follows a softer curve so the first frame is barely visible.
+        var eased = Opening ? t * (2 - t) : t * t * (3 - 2 * t);
         Progress = from + (Target - from) * eased;
         if (t == 1)
         {
@@ -41,16 +43,29 @@ internal sealed class PanelMotion
     private static extern bool SystemParametersInfo(uint action, uint param, out int result, uint flags);
 }
 
-internal readonly record struct PanelPlacement(Rectangle Bounds, int Gap)
+internal readonly record struct PanelPlacement(Rectangle Bounds, int Gap, int Travel)
 {
-    public static PanelPlacement At(Rectangle work, double scale)
+    public static PanelPlacement On(Screen screen)
+    {
+        var work = screen.WorkingArea;
+        // Don't slide onto a right-hand neighbour or over a vertical taskbar.
+        var blocked = work.Right != screen.Bounds.Right ||
+            Screen.AllScreens.Any(other => other.Bounds.Left == work.Right &&
+                other.Bounds.Bottom > work.Top && other.Bounds.Top < work.Bottom);
+        return At(work, ScaleAt(work.Location), blocked);
+    }
+
+    public static PanelPlacement At(Rectangle work, double scale, bool blocked = false)
     {
         int Px(int units) => (int)Math.Round(units * scale);
         var gap = Math.Min(Px(12), Math.Min(work.Width, work.Height) / 4);
         var width = Math.Min(Px(414), work.Width - gap * 2);
         var height = Math.Min(Px(684), work.Height - gap * 2);
-        return new(new(work.Right - gap - width, work.Top + (work.Height - height) / 2, width, height), gap);
+        var travel = blocked ? gap : Math.Min(Px(30), width / 8);
+        return new(new(work.Right - gap - width, work.Top + (work.Height - height) / 2, width, height), gap, travel);
     }
+
+    public int LeftAt(double progress) => Bounds.Left + (int)Math.Round(Travel * (1 - progress));
 
     // Include the path between the marker and the panel so resting at the edge keeps it open.
     public bool Contains(Point cursor) => Rectangle.FromLTRB(Bounds.Left, Bounds.Top,

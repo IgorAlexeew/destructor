@@ -4,17 +4,18 @@ namespace Destructor.Windows;
 
 // This is a per-device preference, independent of the current account and its snapshot.
 internal sealed record PanelAppearance(string Theme, bool Transparent, int Transparency, string Accent = "orange",
-    string? Mode = null)
+    string? Mode = null, int Blur = 30, bool GrayEdge = false)
 {
     // Before mode was independent, Frost was the only light theme.
     public string Mode { get; init; } = Mode ?? (Theme == "frost" ? "light" : "dark");
 
-    internal static readonly PanelAppearance Default = new("night", false, 30);
+    internal static readonly PanelAppearance Default = new("night", false, 50);
 
-    private bool Valid => Theme is "night" or "pine" or "frost" or "coal" or "stone" or "ochre" or "sea" or "plum" or "clay" &&
-        Mode is "dark" or "light" &&
-        Accent is "orange" or "sand" or "sage" or "sky" or "lilac" or "rose" or "silver" &&
-        Transparency is >= 1 and <= 34;
+    internal Color EdgeColor => GrayEdge ? Color.FromArgb(171, 171, 171) : PanelPalette.Accents[Accent];
+
+    private bool Valid => PanelPalette.Themes.Contains(Theme) && Mode is "dark" or "light" &&
+        Accent != null && PanelPalette.Accents.ContainsKey(Accent) &&
+        Transparency is >= 1 and <= 80 && Blur is >= 0 and <= 100;
 
     internal static PanelAppearance Load(DeviceStorage storage) =>
         storage.Read<PanelAppearance>() is { Valid: true } saved ? saved : Default;
@@ -24,7 +25,9 @@ internal sealed record PanelAppearance(string Theme, bool Transparent, int Trans
         var appearance = new PanelAppearance(input.GetProperty("theme").GetString() ?? "",
             input.GetProperty("transparent").GetBoolean(), input.GetProperty("transparency").GetInt32(),
             input.TryGetProperty("accent", out var accent) ? accent.GetString() ?? "" : "orange",
-            input.TryGetProperty("mode", out var mode) ? mode.GetString() ?? "" : null);
+            input.TryGetProperty("mode", out var mode) ? mode.GetString() ?? "" : null,
+            input.TryGetProperty("blur", out var blur) ? blur.GetInt32() : Default.Blur,
+            input.TryGetProperty("grayEdge", out var edge) && edge.GetBoolean());
         return appearance.Valid ? appearance : throw new InvalidDataException();
     }
 }

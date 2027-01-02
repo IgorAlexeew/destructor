@@ -50,7 +50,11 @@ internal static class Program
                     Application.Exit();
                 }
             });
-            panel.FormClosed += (_, _) => Application.ExitThread();
+            panel.FormClosed += async (_, _) =>
+            {
+                try { await panel.ShutdownGlassAsync(); }
+                finally { Application.ExitThread(); }
+            };
             Application.Run();
             shutdown.Cancel();
         }

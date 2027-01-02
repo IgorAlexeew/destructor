@@ -5,7 +5,7 @@ using Microsoft.Web.WebView2.WinForms;
 namespace Destructor.Windows;
 
 // Only embedded assets are served. No arbitrary URL, file path or credential is exposed to page code.
-internal sealed class LocalPage(WebView2 browser, Device device, Action hide, Action<PanelAppearance>? preview = null)
+internal sealed class LocalPage(WebView2 browser, Device device, Action hide, Func<PanelAppearance, bool>? preview = null)
 {
     internal const string Origin = "https://destructor.local/";
     private const string Page = Origin + "index.html";
@@ -79,7 +79,8 @@ internal sealed class LocalPage(WebView2 browser, Device device, Action hide, Ac
 
             if (op == "previewAppearance")
             {
-                preview?.Invoke(PanelAppearance.Parse(body.GetProperty("value")));
+                var appearance = PanelAppearance.Parse(body.GetProperty("value"));
+                Notify("glassAvailable", preview?.Invoke(appearance) ?? false);
                 Post(new { id, value = true });
                 return;
             }

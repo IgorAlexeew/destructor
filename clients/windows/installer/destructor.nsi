@@ -39,7 +39,7 @@ VIAddVersionKey "ProductVersion" "${VERSION}"
 !insertmacro MUI_PAGE_WELCOME
 !insertmacro MUI_PAGE_INSTFILES
 !define MUI_FINISHPAGE_TITLE "Destructor установлен"
-!define MUI_FINISHPAGE_TEXT "Чтобы открыть задачи, задержи курсор на оранжевой полоске посередине правого края экрана.$\r$\n$\r$\nДля автозапуска нажми правой кнопкой на значок в трее и выбери «Запускать при входе в Windows»."
+!define MUI_FINISHPAGE_TEXT "Чтобы открыть задачи, задержи курсор на полоске посередине правого края экрана.$\r$\n$\r$\nДля автозапуска нажми правой кнопкой на значок в трее и выбери «Запускать при входе в Windows»."
 !define MUI_FINISHPAGE_RUN "${EXE}"
 !define MUI_FINISHPAGE_RUN_TEXT "Открыть Destructor"
 !insertmacro MUI_PAGE_FINISH

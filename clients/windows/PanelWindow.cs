@@ -35,7 +35,6 @@ internal sealed class PanelWindow : Form
         StartPosition = FormStartPosition.Manual;
         BackColor = Color.Black;
         ShowInTaskbar = false;
-        TopMost = true;
         Controls.Add(browser);
         page = new LocalPage(browser, device, Conceal, PreviewAppearance);
 
@@ -101,8 +100,13 @@ internal sealed class PanelWindow : Form
 
     protected override bool ShowWithoutActivation => hover;
 
-    private void PreviewAppearance(PanelAppearance appearance) =>
-        page.Notify("glassAvailable", backdrop.Apply(Handle, appearance));
+    internal ValueTask ShutdownGlassAsync() => backdrop.DisposeAsync();
+
+    private bool PreviewAppearance(PanelAppearance appearance)
+    {
+        markers?.SetColor(appearance.EdgeColor);
+        return backdrop.Apply(Handle, appearance);
+    }
 
     protected override void WndProc(ref Message message)
     {
@@ -112,7 +116,7 @@ internal sealed class PanelWindow : Form
             _ = updates?.CheckWhenDueAsync();
         // WM_SETTINGCHANGE, WM_DWMCOMPOSITIONCHANGED
         if (message.Msg is 0x001A or 0x031E && IsHandleCreated && !Disposing && page?.Ready.IsCompletedSuccessfully == true)
-            PreviewAppearance(backdrop.Current);
+            page.Notify("glassAvailable", backdrop.Apply(Handle, backdrop.Current, reset: true));
     }
 
     // Keep the same composition surface at full opacity and during fades.
@@ -121,7 +125,9 @@ internal sealed class PanelWindow : Form
         get
         {
             var parameters = base.CreateParams;
-            parameters.ExStyle |= 0x80000; // WS_EX_LAYERED
+            // Form.TopMost can activate the hidden window when its handle is created.
+            const int layered = 0x80000, topMost = 0x8;
+            parameters.ExStyle |= layered | topMost;
             return parameters;
         }
     }
@@ -145,7 +151,7 @@ internal sealed class PanelWindow : Form
         if (!Visible)
         {
             page.Notify("active", false);
-            markers?.Refresh(clock.ElapsedMilliseconds);
+            RefreshMarkers(clock.ElapsedMilliseconds);
         }
         timer.Start();
         _ = updates?.CheckWhenDueAsync();
@@ -169,7 +175,7 @@ internal sealed class PanelWindow : Form
         if (!Visible)
         {
             if (markers == null) return;
-            markers.Refresh(now);
+            RefreshMarkers(now);
             var screen = Screen.FromPoint(cursor).DeviceName;
             if (screen != monitor) edge.ShouldShow(false, now);
             monitor = screen;
@@ -183,8 +189,7 @@ internal sealed class PanelWindow : Form
             {
                 nextPositionCheck = now + 1000;
                 var screen = Screen.FromRectangle(placement.Bounds);
-                var work = screen.WorkingArea;
-                var layout = PanelPlacement.At(work, PanelPlacement.ScaleAt(work.Location));
+                var layout = PanelPlacement.On(screen);
                 if (layout != placement || Bounds != layout.Bounds)
                 {
                     placement = layout;
@@ -212,11 +217,11 @@ internal sealed class PanelWindow : Form
         edge.Opened(byHover);
         if (!Visible || !motion.Opening)
         {
-            markers?.Hide();
             if (!Visible)
             {
                 PositionAt(Cursor.Position);
-                // Showing the WebView can take several frames. Start the fade after it is visible.
+                // Start behind the edge and measure from the moment the WebView is visible.
+                Left = placement.LeftAt(0);
                 SetLayeredWindowAttributes(Handle, 0, 1, 2 /* LWA_ALPHA */);
                 Show();
             }
@@ -229,26 +234,41 @@ internal sealed class PanelWindow : Form
 
     private void Conceal(bool automatic)
     {
-        if (!Visible) return;
+        if (!Visible || !motion.Opening) return;
+        RefreshMarkers(clock.ElapsedMilliseconds);
         automaticClose = automatic;
         Animate(false);
     }
 
-    private async void Animate(bool opening)
+    private void RefreshMarkers(long now)
+    {
+        if (markers?.Refresh(now) != true) return;
+        markers.Render(now, motion.Opacity);
+        RunFrames();
+    }
+
+    private void Animate(bool opening)
     {
         var now = clock.Elapsed.TotalMilliseconds;
         motion.Begin(opening, now, PanelMotion.AnimationsEnabled);
         RenderMotion(now);
-        if (animating || !motion.Moving) return;
+        RunFrames();
+    }
+
+    // One composition clock for the rail, panel position and transparency, even on reversal.
+    private async void RunFrames()
+    {
+        if (animating) return;
         animating = true;
         try
         {
-            while (motion.Moving)
+            while (motion.Moving || markers?.Fading == true)
             {
-                // Wait for composition off the UI thread, only while the panel is fading.
                 await Task.Run(WaitForFrame);
-                if (IsDisposed || !motion.Moving) return;
-                RenderMotion(clock.Elapsed.TotalMilliseconds);
+                if (IsDisposed || Disposing) return;
+                var now = clock.Elapsed.TotalMilliseconds;
+                if (motion.Moving) RenderMotion(now);
+                else markers?.Render(now, motion.Opacity);
             }
         }
         finally { animating = false; }
@@ -262,14 +282,16 @@ internal sealed class PanelWindow : Form
     private void RenderMotion(double now)
     {
         motion.Advance(now);
+        markers?.Render(now, motion.Opacity);
         if (!motion.Opening && !motion.Moving)
         {
             Hide();
             page.Notify("active", false);
-            markers?.Refresh(clock.ElapsedMilliseconds);
+            RefreshMarkers(clock.ElapsedMilliseconds);
             return;
         }
-        var alpha = (byte)Math.Max(1, Math.Round(255 * motion.Progress));
+        Left = placement.LeftAt(motion.Progress);
+        var alpha = (byte)Math.Max(1, Math.Round(255 * motion.Opacity));
         SetLayeredWindowAttributes(Handle, 0, alpha, 2 /* LWA_ALPHA */);
         if (!motion.Moving)
         {
@@ -280,7 +302,7 @@ internal sealed class PanelWindow : Form
 
     private void PositionAt(Point point)
     {
-        placement = PanelPlacement.At(Screen.FromPoint(point).WorkingArea, PanelPlacement.ScaleAt(point));
+        placement = PanelPlacement.On(Screen.FromPoint(point));
         Bounds = placement.Bounds;
     }
 

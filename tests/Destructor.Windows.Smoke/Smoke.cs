@@ -13,7 +13,7 @@ internal sealed class Smoke : Form
 {
     private static readonly Uri Api = new("http://127.0.0.1:54176/api/v1/");
     private readonly DirectoryInfo folder = Directory.CreateTempSubdirectory("destructor-smoke-");
-    private readonly WebView2 browser = new() { Dock = DockStyle.Fill };
+    private readonly WebView2 browser = new() { Dock = DockStyle.Fill, DefaultBackgroundColor = Color.Transparent };
     private readonly string? output;
     private readonly DeviceStorage storage;
     private Uri? target;
@@ -82,12 +82,16 @@ internal sealed class Smoke : Form
             && !layout.Contains(new Point(0, 520)), "DPI and the edge-to-panel corridor");
         Require(layout.Bounds.Right == work.Right - 18 && work.Contains(layout.Bounds),
             "panel rests inside its monitor");
+        var blocked = PanelPlacement.At(work, 1.5, blocked: true);
+        Require(layout.LeftAt(0) - layout.LeftAt(1) == 45 && blocked.LeftAt(0) + blocked.Bounds.Width == work.Right,
+            "short slide with no spill onto the next monitor");
         var motion = new PanelMotion();
         motion.Begin(true, 0, true);
         motion.Advance(1000d / 60);
-        Require(motion.Progress is > 0 and < .15, "first frame at 60 Hz");
+        Require(motion.Opacity is > 0 and < .15 && layout.LeftAt(motion.Progress) < layout.LeftAt(0),
+            "soft first moving frame at 60 Hz");
         motion.Advance(48);
-        Require(motion.Moving && motion.Progress is > .4 and < .45, "early visibility");
+        Require(motion.Moving && motion.Opacity is > .5 and < .55, "at least half visible in 48 ms");
         motion.Begin(false, 48, true);
         motion.Advance(72);
         var reversing = motion.Progress;
@@ -96,26 +100,52 @@ internal sealed class Smoke : Form
         motion.Advance(216);
         Require(!motion.Moving && motion.Progress == 1, "settle");
         motion.Begin(false, 300, true);
-        motion.Advance(412);
+        motion.Advance(428);
         Require(!motion.Moving && motion.Progress == 0, "fade out");
         motion.Begin(true, 450, false);
         Require(!motion.Moving && motion.Progress == 1, "instant reveal");
         motion.Begin(false, 500, false);
         Require(!motion.Moving && motion.Progress == 0, "system animations disabled");
         var testZone = EdgeTrigger.Zone(new Rectangle(-16000, -16000, 1920, 1080), 1.5);
-        using (var marker = new EdgeMarker { Bounds = testZone, TopMost = false })
+        using (var marker = new EdgeMarker { Bounds = testZone })
         {
-            marker.Show();
+            var activated = false;
+            marker.Activated += (_, _) => activated = true;
+            marker.SetAvailable(true, 0);
+            marker.Render(180, 0);
+            Require(marker.Visible && marker.Opacity > .8, "visible edge at rest");
+            marker.Render(200, .5);
+            Require(marker.Visible && marker.Opacity is > .41 and < .43, "edge halfway through crossfade");
+            marker.Render(220, 1);
+            Require(!marker.Visible, "hide rail only once fully faded");
+            marker.Render(260, .75);
+            Require(marker.Visible && marker.Opacity is > .2 and < .22, "soft edge return");
+            marker.Render(320, 0);
             Require(marker.Bounds == testZone && !marker.ShowInTaskbar, "native marker matches the hit area");
-            marker.Highlight(.5);
+            Require(!activated, "the native marker must never take focus");
             using var bitmap = new Bitmap(marker.Width, marker.Height);
-            marker.DrawToBitmap(bitmap, marker.ClientRectangle);
-            Require(bitmap.GetPixel(3, 225).R > 210, "visible orange marker");
+            foreach (var (key, color) in PanelPalette.Accents)
+            {
+                marker.SetColor((PanelAppearance.Default with { Accent = key }).EdgeColor);
+                marker.DrawToBitmap(bitmap, marker.ClientRectangle);
+                Require(bitmap.GetPixel(3, 225).ToArgb() == color.ToArgb(), $"edge accent {key}");
+            }
+            marker.SetColor((PanelAppearance.Default with { GrayEdge = true }).EdgeColor);
+            foreach (var amount in new[] { 0, .5, 1 })
+            {
+                marker.Highlight(amount);
+                marker.DrawToBitmap(bitmap, marker.ClientRectangle);
+                for (var y = 0; y < bitmap.Height; y++)
+                {
+                    var pixel = bitmap.GetPixel(3, y);
+                    Require(pixel.R == pixel.G && pixel.G == pixel.B, "neutral edge including hover");
+                }
+            }
         }
         var edge = new EdgeTrigger();
         Require(!edge.ShouldShow(true, 1) && !edge.ShouldShow(false, 60)
-            && !edge.ShouldShow(true, 80) && !edge.ShouldShow(true, 139)
-            && edge.ShouldShow(true, 140), "brief crossings reset the edge dwell");
+            && !edge.ShouldShow(true, 80) && !edge.ShouldShow(true, 123)
+            && edge.ShouldShow(true, 124), "brief crossings reset the edge dwell");
         edge.Opened(true);
         Require(!edge.ShouldHide(false, true, 5000) && !edge.ShouldHide(false, false, 5001)
             && edge.ShouldHide(false, false, 5651), "pin");
@@ -152,9 +182,11 @@ internal sealed class Smoke : Form
 
             using var device = NewDevice();
             using var panel = new PanelWindow(device, new StartupRegistration(profile, exe));
+            var activated = false;
+            panel.Activated += (_, _) => activated = true;
             _ = panel.Handle;
             await panel.InitializeAsync("--tray");
-            Require(!panel.Visible, "startup keeps the initialized panel hidden");
+            Require(!panel.Visible && !activated, "tray startup keeps the panel hidden without taking focus");
         }
         finally { Registry.CurrentUser.DeleteSubKeyTree(id, throwOnMissingSubKey: false); }
     }
@@ -162,7 +194,7 @@ internal sealed class Smoke : Form
     private async Task TestHostAsync()
     {
         using var device = NewDevice();
-        var backdrop = new PanelBackdrop();
+        await using var backdrop = new PanelBackdrop();
         var page = new LocalPage(browser, device, () => { }, value => backdrop.Apply(Handle, value));
         await page.StartAsync();
         await page.Ready;
@@ -185,6 +217,7 @@ internal sealed class Smoke : Form
         await ClickAsync(".destination[data-list=pile]");
         await ClickAsync(".feed.pile:not([inert]) .row .copy-part");
         await WaitFor(".editor .title");
+        await AssertDestinationsAsync("editor");
         await TakeScreenshotAsync("edit");
         page.Notify("appearance");
         await ClickAsync(".appearance [value=frost]");
@@ -309,18 +342,41 @@ internal sealed class Smoke : Form
         await ClickAsync(".appearance-button");
         await WaitFor(".appearance [value=night]:checked");
         await WaitFor(".appearance [name=transparency]:disabled");
+        await WaitFor(".appearance [name=blur]:disabled");
+        await WaitFor(".appearance [name=edge][value=accent]:checked");
         await WaitFor(".appearance [value=dark]:checked");
         await WaitFor(".appearance [value=orange]:checked");
         await TakeScreenshotAsync("theme-picker");
         await ClickAsync(".appearance [value=pine]");
         await ClickAsync(".appearance [name=transparent]");
         await WaitFor("#root[data-theme=pine] .appearance [name=transparency]:enabled");
+        await WaitFor(".appearance [name=blur]:enabled");
+        await WaitFor(".appearance[style*='height']");
         await TakeScreenshotAsync("theme-preview");
+        Require(await Web.ExecuteScriptAsync("""
+            (() => {
+                const q = s => document.querySelector(s);
+                const dialog = q('.appearance'), tabs = q('.route'), settings = q('.settings');
+                return dialog.offsetTop >= tabs.getBoundingClientRect().bottom + 12 &&
+                    settings.scrollWidth <= settings.clientWidth &&
+                    (document.documentElement.dataset.glass === 'off' || settings.scrollHeight <= settings.clientHeight + 1);
+            })()
+            """) == "true", "full tabs and glass controls fit the normal panel");
+        var supported = await Web.ExecuteScriptAsync("document.documentElement.dataset.glass === 'on'") == "true";
+        await ClickAsync(".appearance [name=transparent]");
+        await WaitFor(".appearance [name=blur]:disabled");
+        await ClickAsync(".appearance [name=transparent]");
+        await WaitFor(".appearance [name=blur]:enabled");
+        if (supported) Require(backdrop.Apply(Handle, backdrop.Current, reset: true), "rebuild glass after a system change");
+        await ClickAsync(".appearance [name=edge][value=gray]");
+        await SetLevelAsync("blur", 100);
+        await SetLevelAsync("transparency", 80);
         await ClickAsync(".appearance [value=light]");
         await ClickAsync(".appearance [value=sage]");
         await WaitFor("#root[data-theme=pine][data-mode=light][data-accent=sage] .theme-dot[data-mode=light]");
         await TakeScreenshotAsync("light-picker");
-        Require(backdrop.Current == new PanelAppearance("pine", true, 30, "sage", "light") && storage.Read<PanelAppearance>() == null,
+        if (supported) await WaitFor("html[data-glass=on]");
+        Require(backdrop.Current == new PanelAppearance("pine", true, 80, "sage", "light", 100, true) && storage.Read<PanelAppearance>() == null,
             "preview without saving");
         await ClickAsync(".appearance .minor");
         await WaitFor("#root[data-theme=night][data-mode=dark][data-accent=orange]:not(:has(dialog))");
@@ -330,22 +386,20 @@ internal sealed class Smoke : Form
         await ClickAsync(".appearance [value=light]");
         await ClickAsync(".appearance [value=frost]");
         await ClickAsync(".appearance [name=transparent]");
-        await Web.ExecuteScriptAsync("""
-            (() => {
-                const slider = document.querySelector('.appearance input[type=range]');
-                slider.value = 19;
-                slider.dispatchEvent(new Event('input',{bubbles:true}));
-            })()
-            """);
+        await SetLevelAsync("transparency", 58);
+        await SetLevelAsync("blur", 0);
+        await ClickAsync(".appearance [name=edge][value=gray]");
         await ClickAsync(".appearance [data-save]");
         await WaitFor("#root[data-theme=frost]:not(:has(dialog))");
-        var expected = new PanelAppearance("frost", true, 19);
+        var expected = new PanelAppearance("frost", true, 58, Blur: 0, GrayEdge: true);
+        Require(backdrop.Current == expected, "clear glass preview matches saved preference");
         using (var reopened = NewDevice())
         {
             var state = (InitialState)(await reopened.DispatchAsync("init", default))!;
             Require(state.Appearance == expected && state.SignedIn, "theme and level survive restart");
         }
-        foreach (var invalid in new[] { expected with { Theme = "other" }, expected with { Transparency = 35 },
+        foreach (var invalid in new[] { expected with { Theme = "other" }, expected with { Transparency = 81 },
+                     expected with { Blur = -1 }, expected with { Blur = 101 },
                      expected with { Mode = "noon" }, expected with { Accent = "unknown" } })
         {
             try
@@ -356,6 +410,17 @@ internal sealed class Smoke : Form
             catch (InvalidDataException) { }
         }
         Require(storage.Read<PanelAppearance>() == expected, "invalid preferences do not overwrite existing settings");
+        await ClickAsync(".hero .task-text");
+        await WaitFor("#root[data-translucent] .editor");
+        if (supported)
+        {
+            Require(await Web.ExecuteScriptAsync("""
+                getComputedStyle(document.querySelector('.editor')).backgroundColor !== 'rgba(0, 0, 0, 0)' &&
+                getComputedStyle(document.querySelector('.panel')).getPropertyValue('--opacity').trim() === '0.42'
+                """) == "true", "editor retains glass and its text backing after rerender");
+        }
+        await ClickAsync(".editor [data-do=cancel]");
+        await WaitFor("#root[data-translucent] .hero");
         page.Notify("glassAvailable", false);
         await WaitFor("html[data-glass=off]");
         Require(await Web.ExecuteScriptAsync("getComputedStyle(document.querySelector('.panel')).getPropertyValue('--opacity').trim()==='1'") == "true",
@@ -363,6 +428,8 @@ internal sealed class Smoke : Form
         await TakeScreenshotAsync("frost");
         await ClickAsync(".appearance-button");
         await WaitFor(".appearance [value=light]:checked");
+        await WaitFor(".appearance [name=edge][value=gray]:checked");
+        await WaitFor(".appearance [name=blur][aria-valuetext='0%']");
         await ClickAsync(".appearance [name=transparent]");
         await ClickAsync(".appearance [value=dark]");
         await ClickAsync(".appearance [value=pine]");
@@ -383,7 +450,7 @@ internal sealed class Smoke : Form
                 await ClickAsync($".appearance [value={accent}]");
                 await ClickAsync(".appearance [data-save]");
                 await WaitFor($"#root[data-theme={theme}][data-mode={mode}][data-accent={accent}]:not(:has(dialog))");
-                Require(PanelAppearance.Load(storage) == new PanelAppearance(theme, false, 19, accent, mode),
+                Require(PanelAppearance.Load(storage) == new PanelAppearance(theme, false, 58, accent, mode, 0, true),
                     $"independent {theme} / {mode} / {accent}");
                 await TakeScreenshotAsync($"{theme}-{mode}");
             }
@@ -393,7 +460,20 @@ internal sealed class Smoke : Form
         await ClickAsync(".appearance [value=night]");
         await ClickAsync(".appearance [data-save]");
         await WaitFor("#root[data-theme=night]:not(:has(dialog))");
-        Require(storage.Read<PanelAppearance>() == new PanelAppearance("night", false, 19), "remember level while disabled");
+        Require(storage.Read<PanelAppearance>() == new PanelAppearance("night", false, 58, Blur: 0, GrayEdge: true),
+            "remember both levels while disabled and keep the neutral edge");
+    }
+
+    private async Task SetLevelAsync(string name, int value)
+    {
+        await Web.ExecuteScriptAsync($$"""
+            (() => {
+                const slider = document.querySelector('.appearance input[name={{name}}]');
+                slider.value = {{value}};
+                slider.dispatchEvent(new Event('input',{bubbles:true}));
+            })()
+            """);
+        await WaitFor($".appearance [name={name}][aria-valuetext='{value}%']");
     }
 
     private async Task TestFooterAsync()
@@ -410,6 +490,7 @@ internal sealed class Smoke : Form
                 var percent = (int)(scale * 100);
                 var ratio = double.Parse(await Web.ExecuteScriptAsync("devicePixelRatio"), System.Globalization.CultureInfo.InvariantCulture);
                 Require(Math.Abs(ratio - scale) < .02, $"WebView2 scale {percent}%");
+                await AssertDestinationsAsync($"{percent}%");
                 await AssertFooterAsync(percent);
                 const string iconCenters = """
                     [...document.querySelectorAll('.footer .old svg,.footer .actions svg')].map(icon=>{
@@ -428,12 +509,43 @@ internal sealed class Smoke : Form
                 Require(beforeUndo == await Web.ExecuteScriptAsync(iconCenters), $"Stationary footer icons at {percent}%");
                 await Web.ExecuteScriptAsync("document.querySelector('.snack').remove()");
             }
+            browser.ZoomFactor = 96d / DeviceDpi;
+            foreach (var width in new[] { 345, 300, 284 })
+            {
+                ClientSize = new Size(width, 535);
+                await Task.Delay(100);
+                await AssertDestinationsAsync($"{width}px");
+            }
         }
         finally
         {
             browser.ZoomFactor = zoom;
             ClientSize = normal;
         }
+    }
+
+    private async Task AssertDestinationsAsync(string size)
+    {
+        Require(await Web.ExecuteScriptAsync("""
+            (() => {
+                const tabs = [...document.querySelectorAll('.route .destination')];
+                const same = (a,b) => Math.abs(a-b) < .1;
+                return tabs.length === 2 && tabs.every(tab => {
+                    const box = tab.getBoundingClientRect();
+                    const rect = selector => tab.querySelector(selector).getBoundingClientRect();
+                    const mark = rect('.select-mark'), tick = rect('.select-mark svg');
+                    const inset = mark.left - box.left;
+                    return inset >= 10 && same(inset, box.bottom-mark.bottom) &&
+                        same(mark.width, mark.height) && mark.width >= 16 &&
+                        same(mark.left+mark.right, tick.left+tick.right) &&
+                        same(mark.top+mark.bottom, tick.top+tick.bottom) &&
+                        [...tab.querySelectorAll('.route-title')].every(title => {
+                            const label = title.getBoundingClientRect();
+                            return same(label.left, mark.left) && mark.top - label.bottom >= 6;
+                        });
+                });
+            })()
+            """) == "true", $"List selector insets and check alignment at {size}");
     }
 
     private async Task AssertFooterAsync(int percent)

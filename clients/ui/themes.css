@@ -37,7 +37,6 @@ html:not([data-glass=on]) .desktop .panel{--opacity:1}
 .desktop .route.split .destination>.print{--rock:var(--muted);--snow:var(--bg);opacity:.66}
 .desktop .route.split .destination[aria-pressed=false]:hover>.print{--snow:var(--bg);opacity:.9}
 .desktop .route.split .daylight .print{--rock:var(--ink);--snow:var(--paper)}
-.desktop .select-mark{background:var(--ink)}
 .desktop .hero:not(.ghost){
   color:var(--ink);border-radius:16px;box-shadow:inset 0 0 0 1px #ffffff42;
   background:linear-gradient(130deg,var(--paper) 38%,color-mix(in srgb,var(--paper) 94%,var(--accent)));
@@ -87,3 +86,30 @@ html:not([data-glass=on]) .desktop .panel{--opacity:1}
 .desktop[data-mode=light] dialog button[value=cancel]{background:var(--control)}
 .desktop .welcome{--fg:#f2f6ef;--ember:var(--accent);color:var(--fg)}
 .desktop .welcome .login:hover{background:color-mix(in srgb,var(--paper) 90%,var(--accent))}
+
+/* At high transparency protect just the lettering and controls over contrasting windows. */
+html[data-glass=on] .desktop[data-translucent] .panel{
+  --veil:calc(65% - var(--strength) * .5);
+  --underlay:color-mix(in srgb,var(--base) var(--veil),transparent);
+  --control:color-mix(in srgb,var(--base) var(--veil),var(--tint));
+}
+html[data-glass=on] .desktop[data-translucent] .route.split .destination{background:var(--control)}
+html[data-glass=on] .desktop[data-translucent] .route.split .destination[aria-pressed=false]:hover{
+  background:color-mix(in srgb,var(--control) 84%,var(--fg))
+}
+html[data-glass=on] .desktop[data-translucent] .footer{
+  background:color-mix(in srgb,var(--base) var(--veil),transparent)
+}
+html[data-glass=on] .desktop[data-translucent] .panel :is(.feed .row,.feed h2,.blank,.editor){
+  background-color:var(--underlay)
+}
+html[data-glass=on] .desktop[data-translucent] .feed h2{
+  padding:10px 16px 3px;border-radius:13px 13px 0 0;margin-block:16px 0;color:var(--fg)
+}
+html[data-glass=on] .desktop[data-translucent] .feed .row:last-child{border-bottom-left-radius:13px;border-bottom-right-radius:13px}
+html[data-glass=on] .desktop[data-translucent] .pile .row:first-of-type{border-top-left-radius:13px;border-top-right-radius:13px}
+html[data-glass=on] .desktop[data-translucent] .feed h2:has(+.blank){border-radius:13px;padding-block:12px}
+html[data-glass=on] .desktop[data-translucent] .feed .blank{
+  flex:none;align-self:center;margin-block:auto;padding:21px 24px;border-radius:14px
+}
+html[data-glass=on] .desktop[data-translucent] .editor{border-radius:12px 12px 0 0}

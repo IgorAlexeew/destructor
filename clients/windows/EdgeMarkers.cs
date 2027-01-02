@@ -7,7 +7,9 @@ namespace Destructor.Windows;
 // This window is a visual hint only. The pointer and clicks still reach the window below it.
 internal sealed class EdgeMarker : Form
 {
+    private readonly PanelMotion exposure = new();
     private double progress;
+    private Color color = PanelAppearance.Default.EdgeColor;
 
     public EdgeMarker()
     {
@@ -15,9 +17,8 @@ internal sealed class EdgeMarker : Form
         FormBorderStyle = FormBorderStyle.None;
         StartPosition = FormStartPosition.Manual;
         ShowInTaskbar = false;
-        TopMost = true;
         DoubleBuffered = true;
-        Opacity = .84;
+        Opacity = 0;
     }
 
     protected override bool ShowWithoutActivation => true;
@@ -25,10 +26,10 @@ internal sealed class EdgeMarker : Form
     {
         get
         {
-            const int noActivate = 0x08000000, toolWindow = 0x80, layered = 0x80000, transparent = 0x20;
+            const int noActivate = 0x08000000, toolWindow = 0x80, layered = 0x80000, transparent = 0x20, topMost = 0x8;
             var parameters = base.CreateParams;
             parameters.Style |= unchecked((int)0x80000000); // WS_POPUP keeps the rail narrower than a window frame.
-            parameters.ExStyle |= noActivate | toolWindow | layered | transparent;
+            parameters.ExStyle |= noActivate | toolWindow | layered | transparent | topMost;
             return parameters;
         }
     }
@@ -43,6 +44,36 @@ internal sealed class EdgeMarker : Form
         base.WndProc(ref message);
     }
 
+    public bool Fading => exposure.Moving;
+    public bool Available => exposure.Opening;
+
+    public void SetAvailable(bool available, double now)
+    {
+        if (exposure.Opening != available)
+            exposure.Begin(available, now, PanelMotion.AnimationsEnabled);
+    }
+
+    public void Render(double now, double panelOpacity)
+    {
+        exposure.Advance(now);
+        var alpha = .84 * exposure.Opacity * (1 - panelOpacity);
+        if (alpha < 1d / 255)
+        {
+            if (Visible) Hide();
+            Highlight(0);
+            return;
+        }
+        Opacity = alpha;
+        if (!Visible) Show();
+    }
+
+    public void SetColor(Color value)
+    {
+        if (color == value) return;
+        color = value;
+        Invalidate();
+    }
+
     public void Highlight(double amount)
     {
         if (amount == progress) return;
@@ -53,16 +84,16 @@ internal sealed class EdgeMarker : Form
     protected override void OnPaint(PaintEventArgs e)
     {
         var g = e.Graphics;
-        g.Clear(Color.FromArgb(29, 41, 39));
-        var end = Color.FromArgb(77, 89, 84);
-        var warm = Color.FromArgb(255, 143, 82);
-        var middle = progress > 0 ? Color.FromArgb(255, 198, 129) : warm;
+        g.Clear(Color.FromArgb(33, 33, 33));
+        var end = Color.FromArgb(75, 75, 75);
+        int Brighten(int channel) => channel + (int)Math.Round((255 - channel) * .38 * progress);
+        var middle = Color.FromArgb(Brighten(color.R), Brighten(color.G), Brighten(color.B));
         var reach = (float)(.09 + .40 * progress);
         using var brush = new LinearGradientBrush(ClientRectangle, end, end, 90f)
         {
             InterpolationColors = new ColorBlend
             {
-                Colors = [end, warm, middle, warm, end],
+                Colors = [end, color, middle, color, end],
                 Positions = [0, .5f - reach, .5f, .5f + reach, 1]
             }
         };
@@ -75,11 +106,20 @@ internal sealed class EdgeMarkers : IDisposable
     private readonly Dictionary<string, EdgeMarker> markers = [];
     private long nextRefresh;
     private IntPtr foreground;
+    private Color color = PanelAppearance.Default.EdgeColor;
 
-    public void Refresh(long now)
+    public void SetColor(Color value)
+    {
+        color = value;
+        foreach (var marker in markers.Values) marker.SetColor(color);
+    }
+
+    public bool Fading => markers.Values.Any(marker => marker.Fading);
+
+    public bool Refresh(long now)
     {
         var window = GetForegroundWindow();
-        if (now < nextRefresh && foreground == window) return;
+        if (now < nextRefresh && foreground == window) return false;
         nextRefresh = now + 1000;
         foreground = window;
         var screens = Screen.AllScreens;
@@ -92,22 +132,20 @@ internal sealed class EdgeMarkers : IDisposable
         foreach (var screen in screens)
         {
             if (!markers.TryGetValue(screen.DeviceName, out var marker))
-                markers[screen.DeviceName] = marker = new EdgeMarker();
-            if (covered.Contains(screen.Bounds))
             {
-                marker.Hide();
-                continue;
+                markers[screen.DeviceName] = marker = new EdgeMarker();
+                marker.SetColor(color);
             }
-
             var work = screen.WorkingArea;
             var zone = EdgeTrigger.Zone(work, PanelPlacement.ScaleAt(work.Location));
             if (marker.Bounds != zone) marker.Bounds = zone;
-            if (!marker.Visible) marker.Show();
+            marker.SetAvailable(!covered.Contains(screen.Bounds), now);
         }
+        return true;
     }
 
     public bool Contains(string monitor, Point cursor) =>
-        markers.TryGetValue(monitor, out var marker) && marker.Visible && marker.Bounds.Contains(cursor);
+        markers.TryGetValue(monitor, out var marker) && marker.Available && marker.Bounds.Contains(cursor);
 
     public void Highlight(string monitor, double progress)
     {
@@ -115,14 +153,9 @@ internal sealed class EdgeMarkers : IDisposable
             pair.Value.Highlight(pair.Key == monitor ? progress : 0);
     }
 
-    public void Hide()
+    public void Render(double now, double panelOpacity)
     {
-        foreach (var marker in markers.Values)
-        {
-            marker.Hide();
-            marker.Highlight(0);
-        }
-        nextRefresh = 0;
+        foreach (var marker in markers.Values) marker.Render(now, panelOpacity);
     }
 
     private static Rectangle CoveringWindow(IntPtr window)

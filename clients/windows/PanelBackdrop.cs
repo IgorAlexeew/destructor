@@ -3,20 +3,18 @@ using Microsoft.Win32;
 
 namespace Destructor.Windows;
 
-// DWM supplies a blurred desktop behind the transparent WebView. Keep the window
-// fade independent: only the page background uses the user's transparency level.
-internal sealed class PanelBackdrop
+internal sealed class PanelBackdrop : IAsyncDisposable
 {
-    private const int ImmersiveDarkMode = 20, SystemBackdropType = 38;
-    private const int None = 1, TransientWindow = 3;
+    private const int UseHostBackdropBrush = 17;
     private const string Personalize = @"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize";
-    private bool active;
+    private readonly GlassLayer glass = new();
+    private IntPtr activeWindow;
 
     internal PanelAppearance Current { get; private set; } = PanelAppearance.Default;
 
     private static bool Supported()
     {
-        if (!OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22621) || SystemInformation.HighContrast)
+        if (!OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22000) || SystemInformation.HighContrast)
             return false;
         try { return Registry.GetValue(Personalize, "EnableTransparency", null) is not 0; }
         catch (Exception e) when (e is UnauthorizedAccessException or IOException or System.Security.SecurityException)
@@ -25,33 +23,50 @@ internal sealed class PanelBackdrop
         }
     }
 
-    // Tell the UI when the system has disabled the effect. Do not lose the saved preference.
-    internal bool Apply(IntPtr window, PanelAppearance appearance)
+    // Don't recreate the compositor or reconfigure DWM on every slider movement.
+    internal bool Apply(IntPtr window, PanelAppearance appearance, bool reset = false)
     {
         Current = appearance;
-        bool available = Supported();
-        if (available && appearance.Transparent)
+        if (reset || window != activeWindow || !appearance.Transparent) Disable();
+        try
         {
-            active = true;
-            int dark = appearance.Mode == "light" ? 0 : 1;
-            Attribute(window, ImmersiveDarkMode, dark);
-            if (DwmExtendFrameIntoClientArea(window, new Margins(-1)) == 0 &&
-                Attribute(window, SystemBackdropType, TransientWindow) == 0)
-                return true;
-
-            available = false;
+            if (activeWindow == IntPtr.Zero)
+            {
+                if (!Supported()) return false;
+                if (!appearance.Transparent) return true;
+                activeWindow = window;
+                Marshal.ThrowExceptionForHR(Attribute(window, 1));
+                Marshal.ThrowExceptionForHR(DwmExtendFrameIntoClientArea(window, new Margins(-1)));
+                glass.Attach(window);
+            }
+            glass.SetBlur(appearance.Blur);
+            return true;
         }
-        if (active)
+        catch (Exception e) when (e is COMException or UnauthorizedAccessException or InvalidOperationException
+            or ArgumentException or NotSupportedException)
         {
-            Attribute(window, SystemBackdropType, None);
-            DwmExtendFrameIntoClientArea(window, default);
-            active = false;
+            Disable();
+            return false;
         }
-        return available;
     }
 
-    private static int Attribute(IntPtr window, int key, int value) =>
-        DwmSetWindowAttribute(window, key, in value, sizeof(int));
+    private void Disable()
+    {
+        if (activeWindow == IntPtr.Zero) return;
+        glass.Detach();
+        Attribute(activeWindow, 0);
+        DwmExtendFrameIntoClientArea(activeWindow, default);
+        activeWindow = IntPtr.Zero;
+    }
+
+    public ValueTask DisposeAsync()
+    {
+        Disable();
+        return glass.DisposeAsync();
+    }
+
+    private static int Attribute(IntPtr window, int value) =>
+        DwmSetWindowAttribute(window, UseHostBackdropBrush, in value, sizeof(int));
 
     [StructLayout(LayoutKind.Sequential)]
     private readonly struct Margins(int size)

@@ -10,8 +10,8 @@ import tempfile
 SCRIPT = Path(__file__).resolve().parents[1] / "clients/windows/installer/destructor.nsi"
 WEBVIEW_SHA256 = "63e5bf691a7ef836950a28ab98dca63a0572bdadabe15a69588e61cf7f1812a1"
 REQUIRED = {"Destructor.exe", "Destructor.dll", "Destructor.runtimeconfig.json", "coreclr.dll",
-            "WebView2Loader.dll", "Microsoft.Web.WebView2.WinForms.dll", "licenses/Manrope.txt",
-            "licenses/Phosphor.txt"}
+            "WebView2Loader.dll", "Microsoft.Web.WebView2.WinForms.dll", "Microsoft.Windows.SDK.NET.dll",
+            "WinRT.Runtime.dll", "licenses/Manrope.txt", "licenses/Phosphor.txt"}
 
 
 def digest(path):

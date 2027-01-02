@@ -6,7 +6,7 @@ import { shade } from './view.js';
 
 const { themes, accents } = palettes;
 const modes = { dark:'Тёмный', light:'Светлый' };
-const limit = isWindows ? 34 : 22;
+const limit = isWindows ? 80 : 22;
 
 export function preferences(value) {
   const level = value?.transparency;
@@ -16,7 +16,11 @@ export function preferences(value) {
     mode:Object.hasOwn(modes, value?.mode) ? value.mode : theme === 'frost' ? 'light' : 'dark',
     accent:Object.hasOwn(accents, value?.accent) ? value.accent : 'orange',
     transparent:value?.transparent === true,
-    transparency:Number.isInteger(level) && level > 0 && level <= limit ? level : isWindows ? 30 : 16
+    transparency:Number.isInteger(level) && level > 0 && level <= limit ? level : isWindows ? 50 : 16,
+    ...(isWindows && {
+      blur:Number.isInteger(value?.blur) && value.blur >= 0 && value.blur <= 100 ? value.blur : 30,
+      grayEdge:value?.grayEdge === true
+    })
   };
 }
 
@@ -32,7 +36,7 @@ function paintTheme(node, theme, mode) {
     node.style.setProperty('--' + name, color);
 }
 
-export function previewPanel(root, appearance, native = true) {
+export function previewPanel(root, appearance) {
   if (root.dataset.accent !== appearance.accent) {
     root.dataset.accent = appearance.accent;
     const {bright, deep, sun} = accents[appearance.accent];
@@ -46,8 +50,9 @@ export function previewPanel(root, appearance, native = true) {
   }
   if (root.dataset.theme !== appearance.theme || root.dataset.mode !== appearance.mode)
     paintTheme(root, appearance.theme, appearance.mode);
+  root.toggleAttribute('data-translucent', appearance.transparent);
   tint(root, appearance);
-  if (native) call('previewAppearance', appearance).catch(() => setGlassAvailable(false));
+  call('previewAppearance', appearance).catch(() => setGlassAvailable(false));
 }
 
 function setGlassAvailable(available) {
@@ -93,6 +98,35 @@ function wallpapers(draft) {
   return `<h3>Фон приложения</h3><div class="choices">${Object.entries(papers).map(choice).join('')}</div>`;
 }
 
+function edgePicker(draft) {
+  const option = (gray, label) => `<label class="edge-option">
+    <input type="radio" name="edge" value="${gray ? 'gray' : 'accent'}" ${gray === draft.grayEdge ? 'checked' : ''}>
+    <i aria-hidden="true"></i>${labelText(label)}
+  </label>`;
+  return `<div class="edge-picker" role="radiogroup" aria-labelledby="edge-label">
+    <h3 id="edge-label">Полоска у края</h3>
+    <div class="edge-options">${option(false, 'В цвет акцента')}${option(true, 'Серая')}</div>
+  </div>`;
+}
+
+function glassControls(draft) {
+  const level = (key, label, min, max) => `<label class="level">
+    ${isWindows ? labelText(label) : ''}
+    <input type="range" min="${min}" max="${max}" value="${draft[key]}" name="${key}" aria-label="${label}">
+    <output></output>
+  </label>`;
+  return `<div class="glass-controls">
+    <label class="glass-toggle">${labelText(isWindows ? 'Стекло' : 'Прозрачность виджета')}
+      <input type="checkbox" role="switch" name="transparent" ${draft.transparent ? 'checked' : ''}>
+    </label>
+    <div class="glass-levels">
+      ${level('transparency', 'Прозрачность', 1, limit)}
+      ${isWindows ? level('blur', 'Размытие', 0, 100) : ''}
+    </div>
+    ${isWindows ? '<p class="unavailable">Сейчас фон непрозрачный. Для стекла нужна Windows 11 с включёнными эффектами прозрачности и без контрастной темы.</p>' : ''}
+  </div>`;
+}
+
 function controls(draft) {
   return `<header><h2 id="appearance-title">${isWindows ? 'Оформление панели' : 'Оформление'}</h2>
       <button type="button" data-dismiss aria-label="Закрыть без изменений">${icon('close')}</button></header>
@@ -101,15 +135,9 @@ function controls(draft) {
       <div class="settings-body">
         ${themePicker(draft)}
         ${accentPicker(draft)}
-        <label class="glass-toggle">${labelText(isWindows ? 'Прозрачность' : 'Прозрачность виджета')}
-          <input type="checkbox" role="switch" name="transparent" ${draft.transparent ? 'checked' : ''}>
-        </label>
-        <div class="level">
-          <input type="range" min="1" max="${limit}" value="${draft.transparency}" name="transparency" aria-label="Уровень прозрачности">
-          <output></output>
-        </div>
-        ${isWindows ? `<p class="unavailable">Сейчас фон останется непрозрачным. Для эффекта нужна Windows 11 версии 22H2 или новее с включённой прозрачностью.</p>` :
-          `${wallpapers(draft)}
+        ${isWindows ? edgePicker(draft) : ''}
+        ${glassControls(draft)}
+        ${isWindows ? '' : `${wallpapers(draft)}
            <button type="button" class="auto-permission" hidden>
              <span>${icon('update') + labelText('Автообновление')}</span><span class="permission-state"></span>
            </button>
@@ -149,8 +177,7 @@ export function chooseAppearance(root, dev) {
   dialog.className = 'appearance';
   dialog.setAttribute('aria-labelledby', 'appearance-title');
   dialog.innerHTML = controls(draft);
-  const level = dialog.querySelector('.level');
-  const slider = level.querySelector('input');
+  const sliders = dialog.querySelectorAll('.level input');
   const warning = dialog.querySelector('[role=alert]');
   const scenery = root.querySelector('.scenery use');
 
@@ -160,10 +187,13 @@ export function chooseAppearance(root, dev) {
   }
 
   function updateLevel() {
-    slider.disabled = !draft.transparent;
-    slider.setAttribute('aria-valuetext', draft.transparency + '%');
-    slider.style.setProperty('--fill', (draft.transparency - 1) * 100 / (limit - 1) + '%');
-    level.querySelector('output').value = draft.transparent ? draft.transparency + '%' : 'Выкл.';
+    for (const slider of sliders) {
+      const value = draft[slider.name];
+      slider.disabled = !draft.transparent;
+      slider.setAttribute('aria-valuetext', value + '%');
+      slider.style.setProperty('--fill', (value - slider.min) * 100 / (slider.max - slider.min) + '%');
+      slider.closest('.level').querySelector('output').value = draft.transparent ? value + '%' : 'Выкл.';
+    }
     tint(dialog, draft);
   }
 
@@ -188,9 +218,10 @@ export function chooseAppearance(root, dev) {
       dialog.querySelector('[data-accent-name]').textContent = accents[draft.accent].name;
     }
     if (target.name === 'transparent') draft.transparent = target.checked;
-    if (target === slider) draft.transparency = slider.valueAsNumber;
+    if (target.name === 'edge') draft.grayEdge = target.value === 'gray';
+    if (target.type === 'range') draft[target.name] = target.valueAsNumber;
     updateLevel();
-    previewPanel(root, draft, target !== slider);
+    previewPanel(root, draft);
   };
 
   dialog.oncancel = event => { if (dialog.inert) event.preventDefault(); };
@@ -226,7 +257,20 @@ export function chooseAppearance(root, dev) {
   dialog.showModal();
   const settings = dialog.querySelector('.settings');
   settings.onscroll = () => shade(settings);
-  const edges = new ResizeObserver(() => shade(settings));
+  // Reserve the entire tab row even when an offline or update strip moves it down.
+  const tabs = isWindows && root.querySelector('.route');
+  const edges = new ResizeObserver(() => {
+    if (tabs) {
+      const bottom = tabs.getBoundingClientRect().bottom + parseFloat(getComputedStyle(tabs).marginBottom);
+      const room = root.clientHeight - Math.ceil(bottom);
+      dialog.style.height = room >= 340 ? room + 'px' : '100%';
+    }
+    shade(settings);
+  });
+  if (tabs) {
+    edges.observe(tabs);
+    edges.observe(tabs.parentElement);
+  }
   edges.observe(settings);
   for (const section of settings.children) edges.observe(section);
   if (!isWindows) {
