@@ -2,6 +2,10 @@ plugins {
     id 'com.android.application' version '8.10.1'
 }
 
+dependencies {
+    testImplementation 'junit:junit:4.13.2'
+}
+
 android {
     namespace 'ru.lucerna.destructor'
     compileSdk 35

@@ -13,15 +13,13 @@
 .android .drag-tip{justify-content:center;text-shadow:0 1px 3px #14261d;background:#0d1e20a8}
 .android .network{background:#0d1c20d9;min-height:44px}
 .android .space{--sky-gap:clamp(66px,27cqw,97px);isolation:isolate}
-.android .space:before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;
-  background:linear-gradient(180deg,#0a1b1eed,transparent 55%);opacity:var(--sky-shade,0)}
-.android .space:has(.feed[inert]):before{transition:opacity .24s}
-.android .space .feed{padding-top:var(--sky-gap);padding-bottom:10px;scrollbar-width:none;mask-image:linear-gradient(transparent,black 10px,black calc(100% - 7px),transparent)}
+.android .sky-shade{position:absolute;inset:0;z-index:-1;pointer-events:none;opacity:0;
+  background:linear-gradient(180deg,#0a1b1ef5,#0b1a1ce6 110px,transparent 55%);
+  transition:opacity .15s ease-out}
+.android .space .feed{padding-top:var(--sky-gap);padding-bottom:10px;scrollbar-width:none}
 .android .network+.space .mobile-head,.android .network+.space .editor .confirm{background:linear-gradient(180deg,#0d1d23c7,#0d1d2377 69%,transparent)}
 .android .network+.space .editor .confirm{padding-top:12px;margin-inline:calc(-1 * var(--pad));padding-inline:var(--pad)}
 .android .edit-main{margin-inline:calc(-1 * var(--pad))}
-.android .viewport,.android .edit-main{box-shadow:inset 0 184px 100px -55px rgb(11 26 28 / var(--sky-shade,0))}
-.android .viewport:has(.feed[inert]){transition:box-shadow .24s}
 .android .network+.space{--sky-gap:clamp(28px,calc(27cqw - 44px),53px)}
 .android .hero{min-height:167px;padding:16px 18px 15px;box-shadow:0 12px 22px -14px #0317218a;border-radius:17px}
 .android .hero .task-text{padding:7px 0 5px}
@@ -38,15 +36,17 @@
 .android .pile .row{min-height:68px}
 .android .pile .remind{min-height:52px;background:#172827fa;color:#f6faf8;border:1px solid #ffffff14}
 .android .history .task-name{color:#d0dfd9}
-/* The landscape and its shading stay still while the lists move over them. */
-.android .viewport:before,.android .viewport:after{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;opacity:0;transition:opacity .3s}
-.android .viewport:before{background:linear-gradient(transparent calc(var(--sky-gap) - 25px),#102123dc calc(var(--sky-gap) - 4px),#102123d1 calc(var(--sky-gap) + 10px),transparent calc(var(--sky-gap) + 105px))}
-.android .viewport:after{background:linear-gradient(transparent calc(var(--sky-gap) - 46px),#102022ce var(--sky-gap),#101e1ef8 calc(var(--sky-gap) + 52px),#101e1ee0 315px)}
-.android .viewport:has(.primary:not([inert]) .hero):before,
-.android .viewport:has(.feed:not(.primary,[inert])):after{opacity:1}
+/* One stationary scrim behind both pages. Edge fades never mask the scrolling layer. */
+.android .viewport{background:linear-gradient(transparent calc(var(--sky-gap) - 46px),#102022ce var(--sky-gap),#101e1e calc(var(--sky-gap) + 52px))}
+.android .viewport::before,.android .viewport::after{content:"";position:absolute;left:0;right:0;
+  pointer-events:none;z-index:1;opacity:0;transition:opacity .15s}
+.android .viewport::before{top:0;height:22px;background:linear-gradient(#0b1a1c,transparent)}
+.android .viewport::after{bottom:0;height:14px;background:linear-gradient(transparent,#101e1e)}
+.android .viewport:has(.feed.scrolled:not([inert]))::before,
+.android .viewport:has(.feed.more:not([inert]))::after{opacity:1}
 .android .feed.history h2{margin-top:5px;color:#f4f6ef;text-shadow:0 1px 4px #091a16}
 .android .blank{color:#f3f6f0;text-shadow:0 1px 6px #132626}
-.android .mobile-dock{display:flex;gap:11px;flex:none;align-items:center;padding:13px var(--pad) 8px;background:linear-gradient(transparent,#0f191a5c 65%)}
+.android .mobile-dock{display:flex;gap:11px;flex:none;align-items:center;padding:13px var(--pad) 8px;background:linear-gradient(#101e1e,#0f191a)}
 .mobile-dock .route{margin:0;min-width:0;flex:1}
 .mobile-dock .route.split{gap:9px;grid-template-columns:1.08fr 1fr}
 .mobile-dock .route .destination{min-height:69px;padding:11px 12px;gap:6px;border-radius:13px}

@@ -1,8 +1,21 @@
 .viewport,.pages{position:relative;display:flex;flex-direction:column;flex:1;min-height:0}
 .viewport{overflow:clip;isolation:isolate}
-.pages .feed[inert]{position:absolute;inset:0;pointer-events:none}
+.pages>.feed{
+  position:absolute;inset:0;opacity:1;transform:translate3d(0,0,0);will-change:opacity,transform;
+  transition:transform 300ms cubic-bezier(.18,.72,.24,1),opacity 205ms 45ms ease-out;
+}
+.pages>.feed[inert]{
+  opacity:0;transform:translate3d(24px,0,0);pointer-events:none;
+  transition:transform 230ms cubic-bezier(.32,0,.4,1),opacity 145ms ease-in-out;
+}
+.pages>.primary[inert],.pages[data-active=history]>.pile[inert]{transform:translate3d(-24px,0,0)}
 .feed{position:relative;display:flex;flex:1;min-height:0;flex-direction:column;overflow:auto;overscroll-behavior:contain}
 .feed.primary{padding:1px var(--pad) 10px}
+/* Keep long inactive lists cheap. Dragging needs exact heights for all slots. */
+.space:not(.sorting) .feed.long .row{
+  content-visibility:auto;contain-intrinsic-block-size:auto 50px;
+  overflow:clip;overflow-clip-margin:12px;
+}
 .feed>*{flex:none}
 .feed h2,.kicker,.metric{font:750 10.5px/1.25 var(--type);letter-spacing:.13em;text-transform:uppercase}
 .feed h2{display:flex;align-items:center;gap:12px;color:var(--muted);margin:17px 0 6px}
@@ -161,7 +174,7 @@
 .hero .task-name,.android .hero .task-name{font-size:clamp(20px,7.4cqw,30px);letter-spacing:-.029em;line-height:1.16;font-weight:745}
 .hero .task-note,.android .hero .task-note{font-size:13px;width:auto;line-height:1.42;letter-spacing:0}
 .hero .vignette{width:45%;bottom:0}
-.hero .vignette .topo{opacity:.26;mask-image:radial-gradient(ellipse at 108% 90%,#000 9%,transparent 70%)}
+.hero .vignette .topo{contain:paint;will-change:transform;opacity:.26;mask-image:radial-gradient(ellipse at 108% 90%,#000 9%,transparent 70%)}
 .hero .disc-back{width:46%;right:13%;bottom:31%}
 .hero .seal,.android .hero .seal{
   position:relative;grid-area:mark;place-self:stretch;inset:auto;width:auto;height:auto;min-height:52px;min-width:0;

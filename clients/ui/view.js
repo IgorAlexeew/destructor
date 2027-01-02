@@ -86,60 +86,48 @@ export function listBody(board, list, items = board[list], moving = null) {
   }
   return reminder + heading + (rows.join('') || blank(list));
 }
-export function feed(dev, list = dev.screen) {
+const shortList = 18;
+export function feed(dev, list = dev.screen, inactive = false) {
   if (dev.board.revision === null) return `<div class="feed"><div class="blank">${miniBrand}${dev.offline?'Нет сохранённых задач':'Загрузка…'}</div></div>`;
-  return `<div class="feed ${list==='main'?'primary':list}" data-screen="${list}" aria-label="${listNames[list]}">${listBody(dev.board,list)}</div>`;
+  return `<div class="feed ${list==='main'?'primary':list}${dev.board[list].length>shortList?' long':''}" ${inactive?'inert ':''}data-screen="${list}" aria-label="${listNames[list]}">${listBody(dev.board,list)}</div>`;
 }
 
 function pages(dev) {
-  return `<div class="viewport"><div class="pages">${feed(dev)}</div></div>`;
+  // Mount a short adjacent list once, avoiding a forced layout on the first tap.
+  const other = dev.list === 'main' ? 'pile' : 'main';
+  const adjacent = dev.screen !== 'history' && dev.board.revision !== null && dev.board[other].length <= shortList
+    ? feed(dev,other,true) : '';
+  return `<div class="viewport"><div class="pages" data-active="${dev.screen}">${feed(dev)}${adjacent}</div></div>`;
 }
 
+// A board repaint discards this cache. While its revision is current, each
+// visited list keeps its own scroll container, layout and already decoded SVGs.
 export function finishSlide() {
-  const track = root.querySelector('.pages');
-  const leaving = track?.querySelector('.feed[inert]');
-  if (!leaving) return;
-  for (const animation of track.getAnimations()) animation.cancel();
-  leaving.remove();
-  track.firstElementChild.style.removeProperty('transform');
+  for (const list of root.querySelectorAll('.pages > .feed')) {
+    if (list.inert) list.remove();
+    else for (const motion of list.getAnimations()) motion.finish();
+  }
 }
-reducedMotion.addEventListener('change', finishSlide);
 
-function slide(track, dev, previous) {
-  const current = track.querySelector('.feed:not([inert])');
-  current.classList.remove('arrive');
-  if (reducedMotion.matches) {
-    finishSlide();
-    track.innerHTML = feed(dev);
-    return;
-  }
-  const motion = track.getAnimations()[0];
-  const returning = track.querySelector(`[data-screen="${dev.screen}"]`);
-  if (motion && returning) {
-    current.inert = true;
-    returning.inert = false;
-    // reverse() at time zero would jump to the opposite end before the first frame.
-    if (!motion.currentTime && returning === track.lastElementChild) finishSlide();
-    else motion.reverse();
-    return;
-  }
-  finishSlide();
-  const order = ['main', 'pile', 'history'];
-  const shift = order.indexOf(dev.screen) > order.indexOf(previous) ? 100 : -100;
-  current.inert = true;
-  current.style.transform = `translateX(${-shift}%)`;
-  track.insertAdjacentHTML('afterbegin', feed(dev));
-  // Both lists ride the same track so a second tap can reverse it in place.
-  const animation = track.animate([{transform:`translateX(${shift}%)`}, {transform:'none'}],
-    { duration:340, easing:'cubic-bezier(.34,.13,.23,1)', fill:'both' });
-  animation.onfinish = () => {
-    if (track.isConnected && animation.playState === 'finished') finishSlide();
-  };
+function addPage(track, dev, screen) {
+  const page = document.createElement('template');
+  page.innerHTML = feed(dev, screen);
+  const list = page.content.firstElementChild;
+  list.inert = true;
+  track.append(list);
+  // Commit the starting style once so the first visit also transitions.
+  list.getBoundingClientRect();
+  return list;
 }
 
 export function switchList(dev, previous) {
   const track = root.querySelector('.pages');
-  track.dataset[previous] = scrollArea().scrollTop;
+  const current = track.querySelector('.feed:not([inert])');
+  const incoming = track.querySelector(`[data-screen="${dev.screen}"]`) || addPage(track, dev, dev.screen);
+  current.classList.remove('arrive');
+  current.inert = true;
+  incoming.inert = false;
+  track.dataset.active = dev.screen;
   setDestination(root, dev.list);
   if (previous === 'history' || dev.screen === 'history') {
     const button = root.querySelector('.old');
@@ -149,15 +137,11 @@ export function switchList(dev, previous) {
     const add = root.querySelector('.footer .add');
     if (add) add.hidden = dev.screen === 'history';
     if (!reducedMotion.matches) {
-      button.animate([{opacity:.3,transform:'translateX(-6px)'},{opacity:1,transform:'none'}],
-        {duration:220,easing:'ease-out'});
+      button.animate([{opacity:.55,transform:'translateX(-4px)'},{opacity:1,transform:'none'}],
+        {duration:185,easing:'ease-out'});
     }
   }
-  slide(track, dev, previous);
   sizeContent();
-  const area = scrollArea();
-  area.scrollTop = Number(track.dataset[dev.screen] || 0);
-  shade(area);
 }
 
 function historyAction(dev) {
@@ -202,6 +186,7 @@ function mobileHeader(dev){
 function mobileContent(dev){
   const add=dev.card?'':glyph('new','plus','Добавить задачу','icon add');
   return `<div class="mobile-view">${network(dev)}<div class="space">
+    <div class="sky-shade" aria-hidden="true"></div>
     ${dev.card?editSheet(dev.card):mobileHeader(dev)+pages(dev)}
     <footer class="mobile-dock">${destination(dev)}${add}</footer>
   </div></div>`;
@@ -222,13 +207,42 @@ function signIn(dev) {
     ${mobile()?'':glyph('close','close','Скрыть панель')}</div>`;
 }
 
-export function paint(dev, animate = false) {
+// A confirmed completion only changes one task. Keep the remaining rows in their
+// current scroll container so the closing gap can animate without rebuilding the list.
+function removeTask(dev, id) {
+  const page = root.querySelector('.feed:not([inert])');
+  const removed = page?.querySelector(`[data-id="${id}"]`);
+  const items = dev.board[dev.screen];
+  if (!removed || !items?.length || root.querySelector('.network') || items.some(item=>item.id===id)) return false;
+  finishSlide();
+  if (removed.matches('.hero')) {
+    page.querySelector('.row').remove();
+    removed.outerHTML = row(items[0],0,'main');
+  } else removed.remove();
+  if (dev.screen === 'main' && items.length === 1) {
+    page.querySelector('.tail').remove();
+    page.querySelector('h2').remove();
+  }
+  for (const count of root.querySelectorAll('.route .amount')) {
+    count.textContent = two(dev.board[count.closest('.destination').dataset.list].length);
+  }
+  root.querySelector('.snack')?.remove();
+  return true;
+}
+
+export function paint(dev, animate = false, removedId) {
   dev.visibleRevision = dev.board.revision;
   if (!dev.signedIn) notice('');
   root.className = 'scene ' + dev.kind;
-  root.innerHTML = !dev.signedIn ? signIn(dev) : mobile()
-    ? `<div class="glass">${northArt(dev.backdrop)}<div class="surface">${mobileContent(dev)}</div></div>`
-    : panel(dev);
+  if (removedId && removeTask(dev,removedId)) return sizeContent();
+  if (!dev.signedIn) root.innerHTML = signIn(dev);
+  else if (!mobile()) root.innerHTML = panel(dev);
+  else {
+    // Preserve the landscape and its painted layer across edits and board refreshes.
+    const surface = root.querySelector('.glass > .surface');
+    if (surface) surface.innerHTML = mobileContent(dev);
+    else root.innerHTML = `<div class="glass">${northArt(dev.backdrop)}<div class="surface">${mobileContent(dev)}</div></div>`;
+  }
   if (animate) root.querySelector('.sheet,.feed')?.classList.add('arrive');
   sizeContent();
 }
@@ -279,11 +293,13 @@ export function scrollArea() {
 export function shade(el) {
   if (el.closest('.feed[inert]')) return;
   const top = el.scrollTop;
-  const shade=Math.min(1,Math.max(0,top)/75);
-  el.style.setProperty('--veil', shade);
-  if (mobile()) el.closest('.space')?.style.setProperty('--sky-shade',shade);
+  const more = el.scrollHeight - el.clientHeight - top > 1;
+  if (mobile()) {
+    const sky = el.closest('.space')?.querySelector('.sky-shade');
+    if (sky) sky.style.opacity = Math.min(1, Math.max(0,top)/75);
+  }
   el.classList.toggle('scrolled',top > 1);
-  el.classList.toggle('more',el.scrollHeight - el.clientHeight - top > 1);
+  el.classList.toggle('more',more);
 }
 
 export function sizeField(field){

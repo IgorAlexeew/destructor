@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The icon completes a task and the title opens it. Each needs its own click target. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools" tools:ignore="UseCompoundDrawables"
+    android:id="@+id/task_row" android:layout_width="match_parent" android:layout_height="wrap_content"
+    android:baselineAligned="false" android:orientation="horizontal" android:gravity="center_vertical">
+    <ImageView android:id="@+id/row_icon" android:layout_width="44dp" android:layout_height="44dp"
+        android:padding="9dp" android:src="@drawable/art_package" android:contentDescription="@null"/>
+    <TextView android:id="@+id/row_title" android:layout_width="0dp" android:layout_height="44dp"
+        android:layout_weight="1" android:paddingStart="8dp" android:paddingEnd="6dp" android:textColor="@color/paper"
+        android:fontFamily="sans-serif-medium" android:letterSpacing="-0.012" android:includeFontPadding="false"
+        android:textSize="15sp" android:maxLines="1" android:gravity="center_vertical" android:ellipsize="end"
+        android:text="@string/preview_second"/>
+</LinearLayout>

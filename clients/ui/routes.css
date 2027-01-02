@@ -3,28 +3,25 @@
 .route .destination{position:relative;min-width:0;isolation:isolate;overflow:hidden;min-height:86px;padding:13px 15px;align-items:flex-start;justify-content:flex-start;gap:7px;line-height:1;text-align:left;border-radius:13px;color:#c1cac4;transition:box-shadow .2s,transform .15s}
 .route .label{font-weight:770;font-size:16px;letter-spacing:-.04em}
 .route .amount{font:500 11px/1 var(--mono);letter-spacing:-.03em;opacity:.72;margin-top:3px}
-.route .select-mark{width:17px;height:17px;border-radius:50%;background:#29312f;color:var(--paper);display:grid;place-items:center;position:absolute;bottom:13px;left:15px;opacity:0;transition:opacity .12s,transform .18s;transform:scale(.65)}
-.route button[aria-pressed=true] .select-mark{opacity:1;transform:none;transition:opacity .14s .16s,transform .23s .16s cubic-bezier(.16,.88,.25,1.22)}
+.route .select-mark{width:17px;height:17px;border-radius:50%;background:#29312f;color:var(--paper);display:grid;place-items:center;position:absolute;bottom:13px;left:15px;opacity:0;transition:opacity .15s ease-out;will-change:opacity}
+.route button[aria-pressed=true] .select-mark{opacity:1}
 .route .select-mark svg{width:13px;height:13px;stroke-width:2.4}
 .route.split .destination{background:#2b3231;box-shadow:0 0 0 1px #ffffff0f inset}
-/* Reveal the lit illustration and its dark lettering together, starting at the sun. */
+/* Composite the two painted faces without redrawing the detailed SVG on every frame. */
 .route .daylight{position:absolute;inset:0;z-index:2;display:flex;align-items:inherit;justify-content:inherit;
   padding:inherit;pointer-events:none;color:var(--ink);background:var(--paper);
-  clip-path:circle(0% at 78% 64%);transition:clip-path .32s cubic-bezier(.48,.04,.32,1)}
-.route [aria-pressed=true] .daylight{clip-path:circle(112% at 78% 64%)}
+  opacity:0;transition:opacity .21s ease-in-out;will-change:opacity}
+.route [aria-pressed=true] .daylight{opacity:1}
 .route .select-mark,.route .landing{z-index:3}
 .scene .route .destination[aria-pressed=true]:focus-visible{outline-color:var(--ink)}
-@property --rise{syntax:"<length>";inherits:true;initial-value:0px}
-.disc{transform:translateY(var(--rise,0px))}
-.route.split .print{height:auto;opacity:.68;--rock:#a9b5b0;--snow:#2b3231;--sun:#6e7c77;--rise:27px;transform-origin:100% 100%;transition:opacity .27s,--rise .42s cubic-bezier(.2,.62,.24,1)}
+
+.route.split .print{contain:paint;will-change:transform;height:auto;opacity:.68;--rock:#a9b5b0;--snow:#2b3231;--sun:#6e7c77;transform-origin:100% 100%;transition:opacity .2s ease-out}
 .route.split .daylight .print{--rock:#253431;--snow:var(--paper);--sun:#ff7640;opacity:1;transform:scale(1.05)}
-.route.split button[aria-pressed=true] .daylight .print{--rise:0px}
 .route{margin-inline:var(--pad)}
-.route.split [aria-pressed=false] .amount{opacity:.9}
-.route.split [aria-pressed=true] .amount{opacity:.82}
+.route.split .amount{opacity:.86}
 @media (hover:hover) and (pointer:fine){
  .route.split .destination[aria-pressed=false]:hover{color:var(--fg);background:#35403d;box-shadow:0 0 0 1px #b4c6bc38 inset}
- .route.split .destination[aria-pressed=false]:hover>.print{opacity:.93;--snow:#35403d;--rise:19px}
+ .route.split .destination[aria-pressed=false]:hover>.print{opacity:.93;--snow:#35403d}
  .route .destination:hover .amount{opacity:1}
 }
 .route .destination:active:not(.over){transform:scale(.987)}
@@ -53,7 +50,7 @@
 .route .destination{padding-block:13px}
 .route.split .print{width:76%;max-height:calc(100% - 28px)}
 .route .select-mark{width:18px;height:18px}
-.route .destination[aria-pressed=true] .select-mark{outline:3px solid var(--paper)}
+.route .select-mark{outline:3px solid var(--paper)}
 .route .landing{gap:6px;min-height:26px}
 .route .landing .ink{font-size:11px}
 .mobile-dock .route-title{gap:7px;min-height:17px}

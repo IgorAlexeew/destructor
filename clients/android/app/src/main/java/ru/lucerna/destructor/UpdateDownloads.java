@@ -20,7 +20,9 @@ import java.util.concurrent.TimeUnit;
 // JobScheduler and the activity share one queue, separate from tasks and login.
 final class UpdateDownloads {
     static final ExecutorService IO = Executors.newSingleThreadExecutor();
-    static final long INTERVAL = TimeUnit.HOURS.toMillis(6);
+    private static final long INTERVAL = TimeUnit.MINUTES.toMillis(15);
+    private static final long RETRY = TimeUnit.MINUTES.toMillis(5);
+    record Result(String version, long checkAfterMillis) {}
     private static final String ORIGIN = "https://destructor.lucerna-studio.ru/";
     private static long nextCheck;
     private static UpdatePackage ready;
@@ -29,17 +31,22 @@ final class UpdateDownloads {
         return new File(context.getCacheDir(), "destructor-update.apk");
     }
 
-    static String check(Context context) {
-        if (BuildConfig.DEBUG) return null;
-        if (SystemClock.elapsedRealtime() >= nextCheck || (ready != null && !installer(context).exists())) {
+    static Result check(Context context) {
+        if (BuildConfig.DEBUG) return new Result(null, INTERVAL);
+        if (ready != null && !installer(context).isFile()) {
+            ready = null;
+            nextCheck = 0;
+        }
+        if (SystemClock.elapsedRealtime() >= nextCheck) {
             try {
                 ready = fetch(context);
                 nextCheck = SystemClock.elapsedRealtime() + INTERVAL;
             } catch (Exception unavailable) {
-                nextCheck = SystemClock.elapsedRealtime() + TimeUnit.MINUTES.toMillis(20);
+                nextCheck = SystemClock.elapsedRealtime() + RETRY;
             }
         }
-        return ready == null ? null : ready.version;
+        return new Result(ready == null ? null : ready.version,
+                Math.max(1, nextCheck - SystemClock.elapsedRealtime()));
     }
 
     static boolean canInstall(Context context, String version) {

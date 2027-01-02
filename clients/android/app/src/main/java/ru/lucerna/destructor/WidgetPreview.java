@@ -4,7 +4,7 @@ import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
-// The launcher only needs the first three titles. Notes and the other lists stay in the app.
+// Keep enough titles for the tallest layout. Notes and the other lists stay in the app.
 final class WidgetPreview {
     static JSONObject fromBoard(JSONObject board) throws JSONException {
         JSONArray items = board.getJSONArray("main");
@@ -31,7 +31,7 @@ final class WidgetPreview {
 
     private static JSONObject build(long revision, int count, JSONArray items) throws JSONException {
         JSONArray preview = new JSONArray();
-        for (int i = 0; i < Math.min(items.length(), 3); i++) {
+        for (int i = 0; i < Math.min(items.length(), WidgetLayout.LIMIT); i++) {
             JSONObject item = items.getJSONObject(i);
             preview.put(new JSONObject().put("id", item.getString("id")).put("title", item.getString("title"))
                     .put("art", item.optString("art", item.optString("icon", "none"))));

@@ -120,7 +120,8 @@ geometry.coffee.cx=22.5;
 function emblem(mark,cls='emblem'){
   return `<svg class="${cls}" viewBox="0 0 48 48" aria-hidden="true"><use href="#ph-${mark}" fill="currentColor" stroke="none"/></svg>`;
 }
-function bowlGlyph(key){
+function bowlGlyph(key, detailed=true){
+  if(!detailed)return `<svg viewBox="0 0 48 48" aria-hidden="true" class="bowl"><use class="outline" href="#ph-${key}"/></svg>`;
   return `<svg viewBox="0 0 48 48" aria-hidden="true" class="bowl">
     <g class="object">
       <use class="outline" href="#ph-${key}"/>
@@ -140,7 +141,7 @@ function completionButton(item,done=false){
   const key=symbolFor(item);
   const action=done?'restore':'complete';
   const label=escapeText((done?'Вернуть в работу «':'Завершить «')+item.title+'»');
-  return `<button type="button" class="seal" data-do="${action}" data-symbol="${key}" title="${label}" aria-label="${label}">${bowlGlyph(key)}</button>`;
+  return `<button type="button" class="seal" data-do="${action}" data-symbol="${key}" title="${label}" aria-label="${label}">${bowlGlyph(key,done)}</button>`;
 }
 function miniature(mark){
   return mark&&mark!=='none'?emblem(mark):'';

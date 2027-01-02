@@ -4,14 +4,13 @@ namespace Destructor.Windows;
 
 internal sealed class PanelMotion
 {
-    private long started;
-    private double from, duration;
+    private double started, from, duration;
     public double Progress { get; private set; }
     public bool Opening { get; private set; }
     public bool Moving => duration > 0;
     private double Target => Opening ? 1 : 0;
 
-    public void Begin(bool open, long now, bool animate)
+    public void Begin(bool open, double now, bool animate)
     {
         Advance(now);
         Opening = open;
@@ -21,11 +20,12 @@ internal sealed class PanelMotion
         if (!Moving) Progress = Target;
     }
 
-    public void Advance(long now)
+    public void Advance(double now)
     {
         if (!Moving) return;
         var t = Math.Clamp((now - started) / duration, 0, 1);
-        var eased = Opening ? t * (2 - t) : t * t * (3 - 2 * t);
+        // Ease the panel in without the large first opacity step of a quadratic ease-out.
+        var eased = Opening ? t + t * t * (1 - t) : t * t * (3 - 2 * t);
         Progress = from + (Target - from) * eased;
         if (t == 1)
         {

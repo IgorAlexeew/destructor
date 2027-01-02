@@ -1,4 +1,5 @@
 import { call, on, isWindows } from './platform.js';
+import { bindWidgetPreview, widgetPreview } from './widget-preview.js';
 import { icon, labelText, papers, northArt } from './artwork.js';
 
 const themes = { night:'Ночь', frost:'Иней', pine:'Хвоя' };
@@ -31,8 +32,11 @@ function setGlassAvailable(available) {
 on('glassAvailable', setGlassAvailable);
 
 function themeChoice([key, name], draft) {
+  const input = `<input type="radio" name="theme" value="${key}" ${key === draft.theme ? 'checked' : ''}>`;
+  if (!isWindows) return `<label class="theme-option">
+    ${input}<span class="theme-dot" data-theme="${key}">${icon('check')}</span>${labelText(name)}</label>`;
   return `<label class="theme-option">
-    <input type="radio" name="theme" value="${key}" ${key === draft.theme ? 'checked' : ''}>
+    ${input}
     <span class="theme-sample" aria-hidden="true">${northArt(draft.backdrop, true)}
       <span data-theme="${key}" class="mini-panel">
         <svg viewBox="0 0 96 58">
@@ -57,7 +61,7 @@ function controls(draft) {
   return `<header><h2 id="appearance-title">${isWindows ? 'Оформление панели' : 'Оформление'}</h2>
       <button type="button" data-dismiss aria-label="Закрыть без изменений">${icon('close')}</button></header>
     <div class="settings">
-      ${isWindows ? '' : wallpapers(draft)}
+      ${isWindows ? '' : widgetPreview(draft.backdrop)}
       <fieldset class="themes">
         <legend>${isWindows ? 'Тема' : 'Тема виджета'}</legend>
         <div class="theme-options">${Object.entries(themes).map(item=>themeChoice(item,draft)).join('')}</div>
@@ -70,7 +74,7 @@ function controls(draft) {
         <output></output>
       </div>
       ${isWindows ? `<p class="unavailable">Сейчас фон останется непрозрачным. Для эффекта нужна Windows 11 версии 22H2 или новее с включённой прозрачностью.</p>` :
-        `<button type="button" class="account" data-account>${icon('account') + labelText('Учётная запись')}</button>`}
+        `${wallpapers(draft)}<button type="button" class="account" data-account>${icon('account') + labelText('Учётная запись')}</button>`}
       <p role="alert" hidden>Не удалось сохранить оформление. Попробуй ещё раз.</p>
     </div>
     <div class="confirm">
@@ -103,7 +107,7 @@ export function chooseAppearance(root, dev) {
     if (!Object.hasOwn(papers, key)) return;
     draft.backdrop = key;
     scenery?.setAttribute('href', '#bg-' + key);
-    for (const use of dialog.querySelectorAll('.theme-sample use')) use.setAttribute('href', '#bg-' + key);
+    for (const use of dialog.querySelectorAll('.theme-sample use,.widget-preview .swatch use')) use.setAttribute('href', '#bg-' + key);
     for (const button of dialog.querySelectorAll('[data-paper]'))
       button.setAttribute('aria-pressed', String(button.dataset.paper === key));
   }
@@ -146,6 +150,7 @@ export function chooseAppearance(root, dev) {
   updateLevel();
   root.append(dialog);
   dialog.showModal();
+  if (!isWindows) bindWidgetPreview(dialog, dev, draft);
   if (isWindows) dialog.querySelector('input:checked').focus({ preventScroll:true });
   return new Promise(resolve => {
     dialog.onclose = () => {

@@ -84,8 +84,10 @@ internal sealed class Smoke : Form
             "panel rests inside its monitor");
         var motion = new PanelMotion();
         motion.Begin(true, 0, true);
+        motion.Advance(1000d / 60);
+        Require(motion.Progress is > 0 and < .15, "first frame at 60 Hz");
         motion.Advance(48);
-        Require(motion.Moving && motion.Progress is > .5 and < .6, "early visibility");
+        Require(motion.Moving && motion.Progress is > .4 and < .45, "early visibility");
         motion.Begin(false, 48, true);
         motion.Advance(72);
         var reversing = motion.Progress;
@@ -112,8 +114,8 @@ internal sealed class Smoke : Form
         }
         var edge = new EdgeTrigger();
         Require(!edge.ShouldShow(true, 1) && !edge.ShouldShow(false, 60)
-            && !edge.ShouldShow(true, 80) && !edge.ShouldShow(true, 154)
-            && edge.ShouldShow(true, 155), "brief crossings reset the edge dwell");
+            && !edge.ShouldShow(true, 80) && !edge.ShouldShow(true, 139)
+            && edge.ShouldShow(true, 140), "brief crossings reset the edge dwell");
         edge.Opened(true);
         Require(!edge.ShouldHide(false, true, 5000) && !edge.ShouldHide(false, false, 5001)
             && edge.ShouldHide(false, false, 5651), "pin");
@@ -461,29 +463,40 @@ internal sealed class Smoke : Form
                 const track = document.querySelector('.pages');
                 const main = route.querySelector('[data-list=main]');
                 const pile = route.querySelector('[data-list=pile]');
-                const y = track.querySelector('.tail').scrollTop;
+                const primary = track.querySelector('.primary');
+                const tail = primary.querySelector('.tail');
+                const y = tail.scrollTop;
                 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+                const active = page => track.querySelectorAll('.feed:not([inert])').length === 1 &&
+                    !page.inert && track.dataset.active === page.dataset.screen;
                 pile.click();
+                const secondary = track.querySelector('.pile');
+                if (!active(secondary) || !primary.inert) return false;
+                const slides = secondary.getAnimations();
+                if (reduced ? slides.length !== 0 : !slides.some(a => a.transitionProperty === 'transform')) return false;
+                for (const motion of slides) motion.currentTime = 125;
+                const opacity = () => parseFloat(getComputedStyle(secondary).opacity);
+                const mid = opacity();
                 main.click();
-                if (track.getAnimations().length || track.children.length !== 1 ||
-                    !track.querySelector('.primary:not([inert])')) return false;
+                if (!active(primary) || !secondary.inert ||
+                    (!reduced && (!(mid > 0 && mid < 1) || Math.abs(opacity() - mid) > .02))) return false;
                 pile.click();
-                const slide = track.getAnimations()[0];
-                if (!track.querySelector('.pile:not([inert])') ||
-                    (reduced ? slide || track.children.length !== 1 : !slide || !track.querySelector('.primary[inert]')))
-                    return false;
-                if (slide) slide.currentTime = 125;
                 main.click();
                 return route.isConnected && track.isConnected && main.getAttribute('aria-pressed') === 'true' &&
-                    (reduced || track.getAnimations()[0] === slide) &&
-                    track.querySelector('.primary:not([inert]) .tail').scrollTop === y && y > 0;
+                    active(primary) && track.querySelector('.pile') === secondary && secondary.inert &&
+                    track.querySelector('.primary .tail') === tail && tail.scrollTop === y && y > 0;
             })()
-            """) == "true", "tab reversal preserves the selector, focusable list and scroll position");
-        await WaitFor(".pages:not(:has(.feed[inert])) .primary .tail.scrolled");
+            """) == "true", "interrupting a tab switch preserves the frame, sole active list and scroll position");
+        await WaitFor(".primary:not([inert]) .tail.scrolled");
         await ClickAsync("[data-do=history]");
         await WaitFor(".feed.history:not([inert])");
         await ClickAsync(".footer [data-do=cancel]");
-        await WaitFor(".pages:not(:has(.feed[inert])) .primary .tail.scrolled");
+        await WaitFor(".primary:not([inert]) .tail.scrolled");
+        Require(await Web.ExecuteScriptAsync("""
+            [...document.querySelectorAll('.feed')].length === 3 &&
+            document.querySelectorAll('.feed[inert]').length === 2 &&
+            document.querySelector('.history').inert && document.querySelector('.pile').inert
+            """) == "true", "leaving history keeps only the current tab interactive");
     }
 
     private async Task ClickAsync(string selector)

@@ -53,12 +53,12 @@ internal sealed class PanelWindow : Form
         });
         if (profile != null)
         {
-            updates = new WindowsUpdates(profile, page.Notify, ExitFromTray);
+            updates = new WindowsUpdates(profile, NotifyUpdate, ExitFromTray);
             page.InstallUpdate = updates.InstallAsync;
             menu.Items.Add("Проверить обновления", null, (_, _) =>
             {
                 Reveal();
-                updates.Check(true);
+                _ = updates.CheckAsync(true);
             });
         }
         var launch = new StartupMenuItem(startup);
@@ -83,6 +83,12 @@ internal sealed class PanelWindow : Form
         };
     }
 
+    private void NotifyUpdate(string name, string? value)
+    {
+        if (name == "update") tray.Text = value == null ? Text : $"{Text} · доступно обновление {value}";
+        page.Notify(name, value);
+    }
+
     private void ExitFromTray()
     {
         exiting = true;
@@ -97,6 +103,9 @@ internal sealed class PanelWindow : Form
     protected override void WndProc(ref Message message)
     {
         base.WndProc(ref message);
+        // WM_POWERBROADCAST / PBT_APMRESUMEAUTOMATIC
+        if (message.Msg == 0x0218 && message.WParam == 0x12 && !Disposing && page?.Ready.IsCompletedSuccessfully == true)
+            _ = updates?.CheckWhenDueAsync();
         // WM_SETTINGCHANGE, WM_DWMCOMPOSITIONCHANGED
         if (message.Msg is 0x001A or 0x031E && IsHandleCreated && !Disposing && page?.Ready.IsCompletedSuccessfully == true)
             PreviewAppearance(backdrop.Current);
@@ -135,7 +144,7 @@ internal sealed class PanelWindow : Form
             markers?.Refresh(clock.ElapsedMilliseconds);
         }
         timer.Start();
-        updates?.Check(false);
+        _ = updates?.CheckWhenDueAsync();
     }
 
     public async Task ReceiveAsync(string activation)
@@ -197,13 +206,14 @@ internal sealed class PanelWindow : Form
         if (!Visible || !motion.Opening)
         {
             markers?.Hide();
-            if (!Visible) PositionAt(Cursor.Position);
-            Animate(true);
             if (!Visible)
             {
+                PositionAt(Cursor.Position);
+                // Showing the WebView can take several frames. Start the fade after it is visible.
+                SetLayeredWindowAttributes(Handle, 0, 1, 2 /* LWA_ALPHA */);
                 Show();
-                page.Notify("active", true);
             }
+            Animate(true);
         }
         if (!byHover) Activate();
     }
@@ -219,7 +229,7 @@ internal sealed class PanelWindow : Form
 
     private async void Animate(bool opening)
     {
-        var now = clock.ElapsedMilliseconds;
+        var now = clock.Elapsed.TotalMilliseconds;
         motion.Begin(opening, now, PanelMotion.AnimationsEnabled);
         RenderMotion(now);
         if (animating || !motion.Moving) return;
@@ -231,7 +241,7 @@ internal sealed class PanelWindow : Form
                 // Wait for composition off the UI thread, only while the panel is fading.
                 await Task.Run(WaitForFrame);
                 if (IsDisposed || !motion.Moving) return;
-                RenderMotion(clock.ElapsedMilliseconds);
+                RenderMotion(clock.Elapsed.TotalMilliseconds);
             }
         }
         finally { animating = false; }
@@ -242,18 +252,23 @@ internal sealed class PanelWindow : Form
         if (DwmFlush() != 0) Thread.Sleep(15);
     }
 
-    private void RenderMotion(long now)
+    private void RenderMotion(double now)
     {
         motion.Advance(now);
         if (!motion.Opening && !motion.Moving)
         {
             Hide();
             page.Notify("active", false);
-            markers?.Refresh(now);
+            markers?.Refresh(clock.ElapsedMilliseconds);
             return;
         }
         var alpha = (byte)Math.Max(1, Math.Round(255 * motion.Progress));
         SetLayeredWindowAttributes(Handle, 0, alpha, 2 /* LWA_ALPHA */);
+        if (!motion.Moving)
+        {
+            page.Notify("active", true);
+            _ = updates?.CheckWhenDueAsync();
+        }
     }
 
     private void PositionAt(Point point)

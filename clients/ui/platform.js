@@ -44,5 +44,7 @@ export async function call(op, value = {}) {
   });
 }
 export function on(event, handler) {
-  events.addEventListener(event, e => handler(e.detail));
+  const listener = e => handler(e.detail);
+  events.addEventListener(event, listener);
+  return () => events.removeEventListener(event, listener);
 }

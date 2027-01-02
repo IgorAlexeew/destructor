@@ -1,29 +1,31 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The icon and text need independent PendingIntents. Weights allow the same
-     RemoteViews to fill different launcher spans on API 26 and later. -->
+<!-- The header stays fixed. The lead card absorbs rounding in the launcher.
+     Each secondary row is bound independently, including its completion intent. -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
     tools:ignore="UseCompoundDrawables,NestedWeights"
     android:id="@android:id/background" android:layout_width="match_parent" android:layout_height="match_parent">
     <ImageView android:id="@+id/widget_backdrop" android:layout_width="match_parent" android:layout_height="match_parent"
         android:contentDescription="@null" android:src="@drawable/widget_panel" android:scaleType="fitXY"/>
-    <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent"
+    <ImageView android:id="@+id/ridge" android:layout_width="match_parent" android:layout_height="match_parent"
+        android:visibility="gone" android:src="@drawable/widget_ridge" android:scaleType="fitEnd" android:contentDescription="@null"/>
+    <LinearLayout android:id="@+id/widget_body" android:layout_width="match_parent" android:layout_height="match_parent"
         android:paddingHorizontal="10dp" android:paddingVertical="6dp" android:orientation="vertical"
         android:gravity="center_vertical">
-        <LinearLayout android:layout_width="match_parent" android:layout_height="48dp"
+        <LinearLayout android:layout_width="match_parent" android:layout_height="44dp"
             android:gravity="center_vertical" android:baselineAligned="false" android:orientation="horizontal">
             <LinearLayout android:id="@+id/open" android:layout_width="0dp" android:layout_height="match_parent"
                 android:layout_weight="1" android:paddingStart="8dp" android:paddingEnd="4dp" android:gravity="center_vertical"
                 android:baselineAligned="false" android:orientation="horizontal" android:contentDescription="@string/open_list">
                 <ImageView android:id="@+id/widget_mark" android:tint="@color/warm" android:layout_width="20dp"
-                    android:layout_marginEnd="10dp" android:layout_height="18dp" android:src="@drawable/mark"
+                    android:layout_marginEnd="6dp" android:layout_height="18dp" android:src="@drawable/mark"
                     android:contentDescription="@null"/>
                 <TextView android:id="@+id/widget_label" android:layout_width="wrap_content" android:layout_height="wrap_content"
                     android:fontFamily="sans-serif" android:textStyle="bold" android:letterSpacing="-0.023" android:includeFontPadding="false"
                     android:maxLines="1" android:text="@string/widget" android:textColor="@color/paper" android:textSize="16sp"/>
                 <LinearLayout android:id="@+id/widget_chip" android:layout_width="wrap_content" android:layout_height="26dp"
-                    android:paddingHorizontal="8dp" android:layout_marginStart="10dp"
-                    android:baselineAligned="false" android:orientation="horizontal" android:gravity="center_vertical" android:background="@drawable/pill">
+                    android:minWidth="26dp" android:paddingHorizontal="8dp" android:layout_marginStart="6dp"
+                    android:baselineAligned="false" android:orientation="horizontal" android:gravity="center" android:background="@drawable/pill">
                     <TextView android:id="@+id/count" android:layout_width="wrap_content" android:layout_height="wrap_content"
                         android:fontFamily="sans-serif-medium" android:letterSpacing="-0.012" android:includeFontPadding="false"
                         android:textColor="@color/paper" android:text="@string/preview_count" android:textSize="12sp" android:maxLines="1"/>
@@ -39,39 +41,47 @@
             </FrameLayout>
         </LinearLayout>
         <FrameLayout android:id="@+id/lead" android:layout_width="match_parent" android:layout_height="0dp"
-            android:layout_weight="1.65" android:layout_marginTop="4dp" android:layout_marginBottom="6dp"
+            android:layout_weight="1" android:layout_marginTop="4dp" android:layout_marginBottom="4dp"
             android:background="@drawable/priority">
             <ImageView android:id="@+id/landscape" android:layout_width="146dp" android:layout_height="match_parent"
-                android:layout_gravity="end|center_vertical" android:src="@drawable/topography" android:scaleType="fitEnd" android:contentDescription="@null"/>
-            <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent"
+                android:layout_gravity="end|center_vertical" android:src="@drawable/topography" android:scaleType="fitCenter" android:contentDescription="@null"/>
+            <LinearLayout android:id="@+id/lead_wide" android:layout_width="match_parent" android:layout_height="match_parent"
                 android:baselineAligned="false" android:orientation="horizontal" android:gravity="center_vertical">
                 <TextView android:id="@+id/title0" android:layout_width="0dp" android:layout_weight="0.71"
                     android:layout_height="match_parent" android:paddingStart="16dp" android:paddingEnd="10dp"
                     android:breakStrategy="balanced" android:textSize="22sp" android:fontFamily="sans-serif" android:textStyle="bold" android:letterSpacing="-0.023" android:textColor="@color/coal"
                     android:includeFontPadding="false" android:lineSpacingExtra="-3dp" android:maxLines="2"
                     android:ellipsize="end" android:gravity="center_vertical" android:text="@string/preview_first"/>
-                <ImageView android:id="@+id/icon0" android:layout_width="0dp" android:layout_weight="0.29" android:layout_height="match_parent"
-                    android:paddingHorizontal="6dp" android:paddingVertical="3dp" android:layout_marginEnd="8dp"
-                    android:tint="#192733" android:rotation="-4" android:contentDescription="@null" android:src="@drawable/art_document"/>
+                <FrameLayout android:layout_width="0dp" android:layout_weight="0.29"
+                    android:layout_height="match_parent" android:layout_marginEnd="6dp">
+                    <ImageView android:id="@+id/widget_sun" android:layout_width="match_parent"
+                        android:layout_height="match_parent" android:src="@drawable/widget_sun"
+                        android:contentDescription="@null"/>
+                    <ImageView android:id="@+id/icon0" android:layout_width="match_parent"
+                        android:layout_height="match_parent" android:padding="5dp" android:tint="#192733"
+                        android:rotation="-4" android:contentDescription="@null" android:src="@drawable/art_document"/>
+                </FrameLayout>
+            </LinearLayout>
+            <LinearLayout android:id="@+id/lead_stack" android:layout_width="match_parent"
+                android:layout_height="match_parent" android:orientation="vertical" android:gravity="center"
+                android:visibility="gone" android:paddingHorizontal="6dp" android:paddingBottom="6dp">
+                <FrameLayout android:layout_width="44dp" android:layout_height="44dp">
+                    <ImageView android:layout_width="match_parent" android:layout_height="match_parent"
+                        android:src="@drawable/widget_sun" android:contentDescription="@null"/>
+                    <ImageView android:id="@+id/stack_icon" android:layout_width="match_parent"
+                        android:layout_height="match_parent" android:padding="5dp" android:rotation="-4"
+                        android:contentDescription="@null"/>
+                </FrameLayout>
+                <TextView android:id="@+id/stack_title" android:layout_width="match_parent"
+                    android:layout_height="wrap_content" android:gravity="center" android:textStyle="bold"
+                    android:letterSpacing="-0.023" android:includeFontPadding="false" android:breakStrategy="balanced"
+                    android:ellipsize="end" android:maxLines="2" android:textSize="14sp"/>
             </LinearLayout>
         </FrameLayout>
-        <LinearLayout android:id="@+id/row1" android:layout_width="match_parent" android:layout_height="0dp"
-            android:layout_weight="1" android:baselineAligned="false" android:orientation="horizontal" android:gravity="center_vertical">
-            <ImageView android:id="@+id/icon1" android:layout_width="46dp" android:layout_height="match_parent"
-                android:paddingHorizontal="9dp" android:src="@drawable/art_package" android:contentDescription="@null"/>
-            <TextView android:id="@+id/title1" android:text="@string/preview_second" android:layout_width="0dp" android:layout_height="match_parent"
-                android:layout_weight="1" android:paddingHorizontal="8dp" android:textColor="@color/paper"
-                android:fontFamily="sans-serif-medium" android:letterSpacing="-0.012" android:includeFontPadding="false"
-                android:textSize="15sp" android:maxLines="1" android:gravity="center_vertical" android:ellipsize="end"/>
-        </LinearLayout>
-        <LinearLayout android:id="@+id/row2" android:layout_width="match_parent" android:layout_height="0dp"
-            android:layout_weight="1" android:baselineAligned="false" android:orientation="horizontal" android:gravity="center_vertical">
-            <ImageView android:id="@+id/icon2" android:layout_width="46dp" android:layout_height="match_parent"
-                android:paddingHorizontal="9dp" android:src="@drawable/art_house" android:contentDescription="@null"/>
-            <TextView android:id="@+id/title2" android:text="@string/preview_third" android:layout_width="0dp" android:layout_height="match_parent"
-                android:layout_weight="1" android:paddingHorizontal="8dp" android:textColor="@color/paper"
-                android:fontFamily="sans-serif-medium" android:letterSpacing="-0.012" android:includeFontPadding="false"
-                android:textSize="15sp" android:maxLines="1" android:gravity="center_vertical" android:ellipsize="end"/>
+        <LinearLayout android:id="@+id/rows" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:orientation="vertical">
+            <!-- The launcher picker uses this sample. Actual widgets replace it before display. -->
+            <include layout="@layout/widget_row"/>
         </LinearLayout>
     </LinearLayout>
 </FrameLayout>

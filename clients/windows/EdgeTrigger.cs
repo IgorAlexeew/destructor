@@ -8,7 +8,7 @@ internal sealed class EdgeTrigger
     private bool armed = true;
     private bool visited;
 
-    private const int DwellMs = 75;
+    private const int DwellMs = 60;
     public bool Waiting => entered.HasValue;
     public double Progress(long now) => entered is long start ? Math.Clamp((now - start) / (double)DwellMs, 0, 1) : 0;
 

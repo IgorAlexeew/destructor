@@ -1,4 +1,4 @@
-import { geometry } from './artwork.js';
+import { bowlGlyph, geometry } from './artwork.js';
 import { root, scrollArea, shade } from './view.js';
 const motionOK=()=>!matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -102,6 +102,7 @@ function snapshot(node){
 }
 function surfaceFor(button,preview=false){
   if(!painted.has(button)){
+    button.innerHTML=bowlGlyph(button.dataset.symbol);
     const mask=button.querySelector('.mask');
     mask.innerHTML=liquidLayers();
     const parts=snapshot(mask);
@@ -117,8 +118,7 @@ function surfaceFor(button,preview=false){
 }
 function clearPreview(button){
   if(!painted.has(button))return;
-  button.querySelector('.mask').replaceChildren();
-  button.querySelector('.outline').style.removeProperty('clip-path');
+  button.innerHTML=bowlGlyph(button.dataset.symbol,false);
   const entry=button.closest('[data-id]');
   entry.classList.remove('filling');
   updateExit(entry,0);
@@ -215,11 +215,20 @@ export function toggleCompletion(id, finish, cancelled) {
 export function paintPending() {
   for(const action of pending.values())previewCompletion(action);
 }
-export function capture() {
-  const rows=new Map();
-  for(const row of root.querySelectorAll('.feed:not([inert]) [data-id]')){
-    rows.set(row.dataset.id,{y:row.getBoundingClientRect().top,lead:row.classList.contains('hero')});
+// Read positions together, before starting animations. Include one row just outside each edge.
+function visibleRows() {
+  const list=root.querySelector('.feed:not([inert])');
+  if (!list) return [];
+  const bounds=list.getBoundingClientRect(), rows=[];
+  for(const entry of list.querySelectorAll('[data-id]')){
+    const rect=entry.getBoundingClientRect();
+    if (rect.top>bounds.bottom+80) break;
+    if (rect.bottom>=bounds.top-80) rows.push({entry,y:rect.top,lead:entry.classList.contains('hero')});
   }
+  return rows;
+}
+export function capture() {
+  const rows=new Map(visibleRows().map(({entry,y,lead})=>[entry.dataset.id,{y,lead}]));
   return { rows,scroll:scrollArea()?.scrollTop || 0 };
 }
 export function settle(before) {
@@ -229,16 +238,15 @@ export function settle(before) {
   shade(list);
   if (!motionOK()) return;
   const timing={duration:290,easing:'cubic-bezier(.18,.72,.24,1)'};
-  for(const entry of root.querySelectorAll('[data-id]')){
+  for(const {entry,y:top,lead} of visibleRows()){
     const old=before.rows.get(entry.dataset.id);
-    const lead=entry.classList.contains('hero');
     if(lead&&!old?.lead){
       for(const part of entry.querySelectorAll('.task-text,.seal,.vignette'))
         part.animate([{opacity:0,transform:'translateY(12px)'},{opacity:1,transform:'none'}],timing);
     }else if(!old||lead!==old.lead){
       entry.animate([{opacity:0,transform:'translateY(10px)'},{opacity:1,transform:'none'}],timing);
     }else {
-      const y=old.y-entry.getBoundingClientRect().top;
+      const y=old.y-top;
       if(Math.abs(y)>.5)entry.animate([{transform:`translateY(${y}px)`},{transform:'none'}],timing);
     }
   }

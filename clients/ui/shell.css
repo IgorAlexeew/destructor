@@ -12,10 +12,10 @@
 .desktop .feed.anchored:has(.scrolled) .hero{box-shadow:0 12px 20px -12px #020e0daa}
 .desktop .tail,.android .tail{position:relative}
 .desktop .tail .row,.android .tail .row{flex:none}
-.android .space :is(.feed,.edit-main){--fade-in:0px;--fade-out:0px;
+.android .space .edit-main{--fade-in:0px;--fade-out:0px;
   mask-image:linear-gradient(transparent,black var(--fade-in),black calc(100% - var(--fade-out)),transparent)}
-.android :is(.feed,.edit-main).scrolled{--fade-in:16px}
-.android :is(.feed,.edit-main).more{--fade-out:12px}
+.android .edit-main.scrolled{--fade-in:16px}
+.android .edit-main.more{--fade-out:12px}
 .feed>.hero,.feed>h2,.feed>.tail,.feed>.row,.remind{flex-shrink:0}
 .android .mobile-view,.android .space,.android .surface{min-height:0}
 .android .network+.space .editor .confirm{padding-top:12px}

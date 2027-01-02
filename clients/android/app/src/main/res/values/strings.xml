@@ -2,7 +2,7 @@
 <resources>
     <string name="app_name">Destructor</string>
     <string name="widget">Главное</string>
-    <string name="widget_description">Первые три задачи из «Главного». Нажми на значок, чтобы завершить задачу.</string>
+    <string name="widget_description">Задачи из «Главного» по порядку. Увеличь высоту, чтобы увидеть больше. Нажми на значок, чтобы завершить задачу.</string>
     <string name="new_task">Добавить задачу</string>
     <string name="open_list">Открыть главное</string>
     <string name="all_done">Всё главное сделано</string>
@@ -22,5 +22,4 @@
     <string name="preview_count">05</string>
     <string name="preview_first">Согласовать смету</string>
     <string name="preview_second">Забрать заказ</string>
-    <string name="preview_third">Оплатить интернет</string>
 </resources>

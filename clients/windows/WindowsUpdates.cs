@@ -3,7 +3,7 @@ namespace Destructor.Windows;
 // All state transitions run on the UI thread. Download I/O is independent of task synchronization.
 internal sealed class WindowsUpdates : IDisposable
 {
-    private readonly HttpClient client = new(new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false })
+    private static readonly HttpClient Client = new(new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false })
     {
         BaseAddress = new Uri("https://destructor.lucerna-studio.ru/")
     };
@@ -13,7 +13,9 @@ internal sealed class WindowsUpdates : IDisposable
     private readonly Action<string, string?> notify;
     private readonly Action restart;
     private UpdatePackage? ready;
-    private bool checking;
+    private readonly TimeProvider clock;
+    private DateTimeOffset nextCheck;
+    private Task checking = Task.CompletedTask;
     public bool Installing { get; private set; }
 
     public static bool IsInstalled
@@ -28,25 +30,41 @@ internal sealed class WindowsUpdates : IDisposable
     }
 
     public WindowsUpdates(string profile, Action<string, string?> notify, Action restart)
+        : this(InstalledDownloads(profile), notify, restart, TimeProvider.System) { }
+
+    private static UpdateDownloads InstalledDownloads(string profile)
     {
-        this.notify = notify;
-        this.restart = restart;
         var assembly = typeof(WindowsUpdates).Assembly;
         using var input = new StreamReader(assembly.GetManifestResourceStream("ui.update-key.pub")!);
-        downloads = new UpdateDownloads(client, Path.Combine(profile, "Updates"), input.ReadToEnd(),
+        return new UpdateDownloads(Client, Path.Combine(profile, "Updates"), input.ReadToEnd(),
             assembly.GetName().Version!);
-        timer.Tick += (_, _) => Check(false);
     }
 
-    public async void Check(bool manual)
+    internal WindowsUpdates(UpdateDownloads downloads, Action<string, string?> notify, Action restart, TimeProvider clock)
     {
-        if (Installing || checking)
+        this.downloads = downloads;
+        this.notify = notify;
+        this.restart = restart;
+        this.clock = clock;
+        timer.Tick += async (_, _) => await CheckAsync(false);
+    }
+
+    public Task CheckWhenDueAsync() =>
+        clock.GetUtcNow() >= nextCheck ? CheckAsync(false) : Task.CompletedTask;
+
+    public Task CheckAsync(bool manual)
+    {
+        if (Installing || !checking.IsCompleted)
         {
             if (manual) notify("notice", "Обновление уже проверяется.");
-            return;
+            return checking;
         }
+        return checking = FetchAsync(manual);
+    }
+
+    private async Task FetchAsync(bool manual)
+    {
         timer.Stop();
-        checking = true;
         var retry = false;
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
         timeout.CancelAfter(TimeSpan.FromMinutes(8));
@@ -66,10 +84,11 @@ internal sealed class WindowsUpdates : IDisposable
         }
         finally
         {
-            checking = false;
             if (!lifetime.IsCancellationRequested)
             {
-                timer.Interval = (int)TimeSpan.FromMinutes(retry ? 20 : 360).TotalMilliseconds;
+                var delay = TimeSpan.FromMinutes(retry ? 5 : 15);
+                nextCheck = clock.GetUtcNow() + delay;
+                timer.Interval = (int)delay.TotalMilliseconds;
                 timer.Start();
             }
         }
@@ -77,7 +96,9 @@ internal sealed class WindowsUpdates : IDisposable
 
     public async Task InstallAsync(string version)
     {
-        if (Installing || checking || ready == null || version != ready.Version.ToString())
+        // A scheduled recheck may already be validating the cached installer.
+        await checking.WaitAsync(TimeSpan.FromSeconds(15));
+        if (Installing || lifetime.IsCancellationRequested || ready == null || version != ready.Version.ToString())
             throw new InvalidOperationException();
         Installing = true;
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
@@ -94,7 +115,7 @@ internal sealed class WindowsUpdates : IDisposable
             {
                 ready = null;
                 notify("update", null);
-                Check(false);
+                _ = CheckAsync(false);
             }
             throw;
         }
@@ -104,7 +125,6 @@ internal sealed class WindowsUpdates : IDisposable
     {
         lifetime.Cancel();
         timer.Dispose();
-        client.Dispose();
         lifetime.Dispose();
     }
 }

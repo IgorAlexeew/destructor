@@ -53,8 +53,8 @@ async function installUpdate() {
     updateAction();
   }
 }
-function paintCurrent(animate = false) {
-  paint(dev, animate);
+function paintCurrent(animate = false, removedId) {
+  paint(dev, animate, removedId);
   paintPending();
   if (dev.signedIn && workspace.undo && !dev.card) renderUndo(undoText);
   syncShell();
@@ -147,7 +147,8 @@ async function apply(command, revision, message, target, undoing = false) {
   const stay = command.action==='complete' || command.action==='reopen';
   const keepDraft = dev.card;
   const scroll = scrollArea()?.scrollTop || 0;
-  root.querySelector('.surface')?.setAttribute('inert','');
+  // List gestures already check writing. Keep scrolling available while the server acknowledges completion.
+  if (!stay || undoing) root.querySelector('.surface')?.setAttribute('inert','');
   try {
     if (reading) await reading;
     if (!dev.signedIn) return;
@@ -157,7 +158,7 @@ async function apply(command, revision, message, target, undoing = false) {
     notice('');
     announceChange(message);
     if (!stay || target) go(target || dev.list);
-    paintCurrent(!!keepDraft);
+    paintCurrent(!!keepDraft, stay && saved ? command.id : null);
     if (stay) settle(before);
     else reveal(saved ? (command.id || workspace.undo?.id) : null);
     if (workspace.cacheFailed) notice('Сохранено на сервере. Не удалось обновить копию на устройстве.');

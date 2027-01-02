@@ -10,13 +10,20 @@ internal sealed class UpdateChecks : HttpMessageHandler
     private static readonly byte[] Installer = "MZ test fixture"u8.ToArray();
     private byte[] feed = [];
     private byte[] download = Installer;
-    private int requests;
+    private int requests, descriptions;
+
+    private sealed class TestClock : TimeProvider
+    {
+        public int Minutes { get; set; }
+        public override DateTimeOffset GetUtcNow() => DateTimeOffset.UnixEpoch.AddMinutes(Minutes);
+    }
 
     protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage req, CancellationToken token)
     {
         if (req.Headers.Authorization != null || req.Method != HttpMethod.Get)
             throw new InvalidOperationException("Updates must not send account credentials");
-        var data = req.RequestUri!.AbsoluteUri switch
+        if (req.RequestUri!.AbsolutePath == "/updates.json") descriptions++;
+        var data = req.RequestUri.AbsoluteUri switch
         {
             "https://updates.example.org/updates.json" => feed,
             "https://updates.example.org/destructor-setup-x64.exe" => CountDownload(),
@@ -89,6 +96,32 @@ internal sealed class UpdateChecks : HttpMessageHandler
         await source.FetchAsync(default);
         if (handler.requests != 5 || !Installer.SequenceEqual(File.ReadAllBytes(source.InstallerPath)))
             throw new Exception("Corrupt cache was not replaced");
-        Console.WriteLine("Signed update, version, size, hash and cache checks passed.");
+        var clock = new TestClock();
+        var announcements = new List<string?>();
+        void Notify(string name, string? value)
+        {
+            if (name == "update") announcements.Add(value);
+        }
+        using var updates = new WindowsUpdates(source, Notify, () => throw new Exception("Unattended install"), clock);
+        handler.descriptions = 0;
+        handler.feed = Sign(key, "0.1.4.1");
+        await updates.CheckWhenDueAsync();
+        clock.Minutes = 14;
+        await updates.CheckWhenDueAsync();
+        if (handler.descriptions != 1 || announcements is not [null]) throw new Exception("Repeated show checks");
+        handler.feed = [];
+        clock.Minutes = 15;
+        await updates.CheckWhenDueAsync();
+        clock.Minutes = 19;
+        await updates.CheckWhenDueAsync();
+        if (handler.descriptions != 2 || announcements.Count != 1) throw new Exception("Retry backoff");
+        handler.feed = Sign(key, "0.1.5.1");
+        clock.Minutes = 20;
+        await Task.WhenAll(updates.CheckWhenDueAsync(), updates.CheckWhenDueAsync());
+        if (handler.descriptions != 3 || handler.requests != 6 || announcements is not [null, "0.1.5.1"])
+            throw new Exception("Missing or repeated background update");
+        await updates.CheckAsync(true);
+        if (handler.descriptions != 4 || handler.requests != 6) throw new Exception("Manual recheck and cache reuse");
+        Console.WriteLine("Signed updates, schedule, retry, version, size, hash and cache checks passed.");
     }
 }

@@ -15,11 +15,15 @@ import android.window.OnBackInvokedDispatcher;
 import org.json.JSONException;
 import org.json.JSONObject;
 
+import java.util.concurrent.CompletableFuture;
+
 public final class MainActivity extends Activity {
     private WebView web;
     private Device device;
     private LocalPage page;
     private boolean ready;
+    private boolean resumed;
+    private final Runnable updateCheck = this::checkUpdates;
     private Intent pending;
     private long permissionRequest;
     private String pendingVersion;
@@ -61,6 +65,18 @@ public final class MainActivity extends Activity {
             checkUpdates();
             return;
         }
+        if ("widgetPreview".equals(op)) {
+            try {
+                var sample = WidgetSample.draw(this, request.getJSONObject("value"));
+                CompletableFuture.supplyAsync(sample::encode).whenComplete((image, error) ->
+                        runOnUiThread(() -> {
+                            if (!isDestroyed()) page.reply(id, image, error != null);
+                        }));
+            } catch (JSONException | RuntimeException unavailable) {
+                page.reply(id, null, true);
+            }
+            return;
+        }
         if ("installUpdate".equals(op)) {
             JSONObject value = request.optJSONObject("value");
             installUpdate(id, value == null ? "" : value.optString("version"));
@@ -92,10 +108,14 @@ public final class MainActivity extends Activity {
     }
 
     private void checkUpdates() {
+        if (BuildConfig.DEBUG || !ready || !resumed) return;
         UpdateDownloads.IO.execute(() -> {
-            String version = UpdateDownloads.check(getApplicationContext());
+            var result = UpdateDownloads.check(getApplicationContext());
             runOnUiThread(() -> {
-                if (!isDestroyed()) page.event("update", version);
+                if (isDestroyed() || !resumed) return;
+                page.event("update", result.version());
+                web.removeCallbacks(updateCheck);
+                web.postDelayed(updateCheck, result.checkAfterMillis());
             });
         });
     }
@@ -168,6 +188,7 @@ public final class MainActivity extends Activity {
     @Override protected void onResume() {
         super.onResume();
         web.onResume();
+        resumed = true;
         if (permissionRequest != 0) {
             long id = permissionRequest;
             permissionRequest = 0;
@@ -182,6 +203,8 @@ public final class MainActivity extends Activity {
     }
 
     @Override protected void onPause() {
+        resumed = false;
+        web.removeCallbacks(updateCheck);
         page.event("active", false);
         web.onPause();
         super.onPause();

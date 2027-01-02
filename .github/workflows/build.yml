@@ -74,7 +74,7 @@ jobs:
         run: |
           export JAVA_HOME="$JAVA_HOME_21_X64"
           code=$((GITHUB_RUN_NUMBER * 100 + GITHUB_RUN_ATTEMPT))
-          bash gradlew --no-daemon --no-build-cache :app:lintRelease :app:assembleDebug :app:assembleRelease \
+          bash gradlew --no-daemon --no-build-cache :app:testDebugUnitTest :app:lintDebug :app:lintRelease :app:assembleDebug :app:assembleRelease \
             -PversionCode="$code" -PversionName="0.1.$code"
       - name: Sign the APK
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'

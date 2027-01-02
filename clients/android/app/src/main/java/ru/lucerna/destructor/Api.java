@@ -61,7 +61,7 @@ final class Api {
     }
 
     static Result top(JSONObject session) throws Exception {
-        return send(session, "GET", "tasks?view=required&offset=0&limit=3", null, null, 7000);
+        return send(session, "GET", "tasks?view=required&offset=0&limit=" + WidgetLayout.LIMIT, null, null, 7000);
     }
 
     static Result complete(JSONObject session, String id, long revision) throws Exception {

@@ -65,10 +65,17 @@ record WidgetAppearance(String theme, boolean transparent, int transparency) {
         views.setInt(R.id.widget_mark, "setColorFilter", colors.accent);
         views.setInt(R.id.widget_next, "setColorFilter", colors.text);
         views.setInt(R.id.icon0, "setColorFilter", colors.lead);
-        views.setInt(R.id.icon1, "setColorFilter", colors.icon);
-        views.setInt(R.id.icon2, "setColorFilter", colors.icon);
         views.setTextColor(R.id.title0, colors.lead);
-        for (int id : new int[]{ R.id.widget_label, R.id.count, R.id.title1, R.id.title2 })
-            views.setTextColor(id, colors.text);
+        views.setInt(R.id.stack_icon, "setColorFilter", colors.lead);
+        views.setTextColor(R.id.stack_title, colors.lead);
+        views.setTextColor(R.id.widget_label, colors.text);
+        views.setTextColor(R.id.count, colors.text);
+        views.setInt(R.id.ridge, "setColorFilter", colors.icon);
+    }
+
+    void applyRow(RemoteViews row) {
+        Palette colors = palette();
+        row.setInt(R.id.row_icon, "setColorFilter", colors.icon);
+        row.setTextColor(R.id.row_title, colors.text);
     }
 }
