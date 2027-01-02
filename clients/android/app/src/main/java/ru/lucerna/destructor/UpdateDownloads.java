@@ -49,6 +49,8 @@ final class UpdateDownloads {
                 Math.max(1, nextCheck - SystemClock.elapsedRealtime()));
     }
 
+    static boolean hasUpdate() { return ready != null; }
+
     static boolean canInstall(Context context, String version) {
         try {
             if (ready != null && ready.version.equals(version) && ready.matches(context, installer(context)))

@@ -11,6 +11,9 @@ import java.util.concurrent.TimeUnit;
 
 public final class UpdateJob extends JobService {
     private static final int JOB = 36;
+    private static final int INSTALL = 37;
+    private static volatile boolean visible;
+    private static volatile boolean held;
     private static final long INTERVAL = TimeUnit.HOURS.toMillis(1);
 
     static void schedule(Context context) {
@@ -27,9 +30,41 @@ public final class UpdateJob extends JobService {
         }
     }
 
+    static void visible(Context context, boolean value) {
+        visible = value;
+        if (value) context.getSystemService(JobScheduler.class).cancel(INSTALL);
+        else installWhenIdle(context.getApplicationContext());
+    }
+
+    static void hold(Context context, boolean value) {
+        held = value;
+        if (!value) installWhenIdle(context.getApplicationContext());
+    }
+
+    private static boolean idle() { return !visible && !held; }
+
+    private static void installWhenIdle(Context app) {
+        if (!idle() || BuildConfig.DEBUG) return;
+        // Run behind any ongoing download; the activity may have just gone into the background.
+        UpdateDownloads.IO.execute(() -> {
+            if (!idle() || !UpdateDownloads.hasUpdate() || !SelfUpdate.allowed(app)) return;
+            var scheduler = app.getSystemService(JobScheduler.class);
+            if (scheduler.getPendingJob(INSTALL) == null)
+                scheduler.schedule(new JobInfo.Builder(INSTALL, new ComponentName(app, UpdateJob.class))
+                        .setMinimumLatency(TimeUnit.SECONDS.toMillis(10))
+                        .setOverrideDeadline(TimeUnit.MINUTES.toMillis(2))
+                        .build());
+        });
+    }
+
     @Override public boolean onStartJob(JobParameters parameters) {
         UpdateDownloads.IO.execute(() -> {
-            try { UpdateDownloads.check(getApplicationContext()); }
+            try {
+                var app = getApplicationContext();
+                var result = UpdateDownloads.check(app);
+                if (result.version() != null && idle())
+                    SelfUpdate.install(app, result.version(), UpdateJob::idle);
+            }
             finally { jobFinished(parameters, false); }
         });
         return true;

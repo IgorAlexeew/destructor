@@ -35,7 +35,7 @@ function updateAction() {
   showUpdate(updateVersion, installing, waiting);
 }
 function syncShell() {
-  call('hold', { enabled: busy() }).catch(()=>{});
+  call('hold', { enabled: busy() || dev.signingIn }).catch(()=>{});
   updateAction();
 }
 async function installUpdate() {

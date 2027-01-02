@@ -56,6 +56,7 @@ public final class MainActivity extends Activity {
     private void request(JSONObject request) {
         long id = request.optLong("id", -1);
         String op = request.optString("op");
+        JSONObject input = request.optJSONObject("value");
         if (id < 1) return;
         if ("init".equals(op)) {
             Intent initial = pending;
@@ -78,12 +79,25 @@ public final class MainActivity extends Activity {
             return;
         }
         if ("installUpdate".equals(op)) {
-            JSONObject value = request.optJSONObject("value");
-            installUpdate(id, value == null ? "" : value.optString("version"));
+            installUpdate(id, input == null ? "" : input.optString("version"));
+            return;
+        }
+        if ("updatePermission".equals(op)) {
+            if (BuildConfig.DEBUG || Build.VERSION.SDK_INT < 31) {
+                page.reply(id, null, false);
+                return;
+            }
+            try {
+                if (input != null && input.optBoolean("open")) openInstallPermission();
+                page.reply(id, SelfUpdate.allowed(this), false);
+            } catch (RuntimeException unavailable) {
+                page.reply(id, null, true);
+            }
             return;
         }
         if ("hide".equals(op) || "hold".equals(op)) {
             if ("hide".equals(op)) moveTaskToBack(true);
+            else UpdateJob.hold(this, input == null || input.optBoolean("enabled", true));
             page.reply(id, true, false);
             return;
         }
@@ -120,6 +134,11 @@ public final class MainActivity extends Activity {
         });
     }
 
+    private void openInstallPermission() {
+        startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                Uri.parse("package:" + getPackageName())));
+    }
+
     private void installUpdate(long id, String version) {
         UpdateDownloads.IO.execute(() -> {
             boolean valid = UpdateDownloads.canInstall(getApplicationContext(), version);
@@ -134,13 +153,13 @@ public final class MainActivity extends Activity {
                 try {
                     if (!getPackageManager().canRequestPackageInstalls()) {
                         Toast.makeText(this, R.string.install_permission, Toast.LENGTH_LONG).show();
-                        startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
-                                Uri.parse("package:" + getPackageName())));
+                        openInstallPermission();
                         permissionRequest = id;
                         pendingVersion = version;
                         return;
                     }
                     startActivity(UpdateProvider.install());
+                    SelfUpdate.useSystemDialog(this, version);
                     page.reply(id, true, false);
                 } catch (RuntimeException unavailable) {
                     page.reply(id, null, true);
@@ -183,6 +202,16 @@ public final class MainActivity extends Activity {
                 });
             }
         });
+    }
+
+    @Override protected void onStart() {
+        super.onStart();
+        UpdateJob.visible(this, true);
+    }
+
+    @Override protected void onStop() {
+        UpdateJob.visible(this, false);
+        super.onStop();
     }
 
     @Override protected void onResume() {

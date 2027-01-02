@@ -52,6 +52,7 @@ Var stage
 Var previous
 Var updateEvent
 Var handedOff
+Var restartArgs
 Var retries
 
 !macro Initialize
@@ -89,6 +90,13 @@ Function .onInit
       Abort
     ${EndIf}
     StrCpy $updateEvent $0
+    ${GetParameters} $0
+    ClearErrors
+    ${GetOptions} $0 "/TRAY" $1
+    ${IfNot} ${Errors}
+      StrCpy $restartArgs " --tray"
+    ${EndIf}
+    ClearErrors
   ${EndIf}
 
   ReadRegStr $0 HKCU "${UNINSTALL_KEY}" "DisplayVersion"
@@ -233,7 +241,7 @@ SectionEnd
 
 Function .onInstSuccess
   ${If} $handedOff == 1
-    Exec '"${EXE}"'
+    Exec '"${EXE}"$restartArgs'
   ${EndIf}
 FunctionEnd
 
@@ -244,8 +252,8 @@ Function .onInstFailed
   ${EndIf}
   ${If} $handedOff == 1
   ${AndIf} ${FileExists} "${EXE}"
-    MessageBox MB_ICONEXCLAMATION "Не удалось заменить Destructor. Открываю прежнюю версию."
-    Exec '"${EXE}"'
+    MessageBox MB_ICONEXCLAMATION "Не удалось заменить Destructor. Открываю прежнюю версию." /SD IDOK
+    Exec '"${EXE}"$restartArgs'
   ${EndIf}
 FunctionEnd
 

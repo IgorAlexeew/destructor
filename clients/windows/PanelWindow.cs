@@ -62,7 +62,11 @@ internal sealed class PanelWindow : Form
             });
         }
         var launch = new StartupMenuItem(startup);
-        menu.Opening += (_, _) => launch.ReadState();
+        menu.Opening += (_, e) =>
+        {
+            if (updates?.Installing == true) e.Cancel = true;
+            else launch.ReadState();
+        };
         menu.Items.Add(launch);
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add("Выйти из приложения", null, (_, _) => ExitFromTray());
@@ -158,6 +162,7 @@ internal sealed class PanelWindow : Form
 
     private void CheckEdge(object? sender, EventArgs e)
     {
+        if (updates?.Installing == true) return;
         var cursor = Cursor.Position;
         var now = clock.ElapsedMilliseconds;
         var interacting = Control.MouseButtons != MouseButtons.None || tray.ContextMenuStrip!.Visible;
@@ -187,19 +192,21 @@ internal sealed class PanelWindow : Form
                 }
             }
             var inside = placement.Contains(cursor);
-            var hold = interacting || device.Pinned || device.Hold || updates?.Installing == true;
+            var hold = interacting || device.Pinned || device.Hold;
             if (motion.Opening && edge.ShouldHide(inside, hold, now))
                 Conceal(automatic: true);
             else if (!motion.Opening && automaticClose && (inside || hold))
                 Reveal(true);
         }
+        if (updates != null)
+            _ = updates.InstallWhenIdleAsync(!Visible && !interacting && !device.Hold && !edge.Waiting);
         var tracking = edge.Waiting || (automaticClose && Visible);
         timer.Interval = tracking ? 10 : Visible ? 60 : 30;
     }
 
     private void Reveal(bool byHover = false)
     {
-        if (IsDisposed) return;
+        if (IsDisposed || updates?.Installing == true) return;
         hover = byHover;
         automaticClose = false;
         edge.Opened(byHover);

@@ -15,7 +15,9 @@ internal sealed class UpdateChecks : HttpMessageHandler
     private sealed class TestClock : TimeProvider
     {
         public int Minutes { get; set; }
-        public override DateTimeOffset GetUtcNow() => DateTimeOffset.UnixEpoch.AddMinutes(Minutes);
+        public int Seconds { get; set; }
+        private readonly DateTimeOffset start = DateTimeOffset.UtcNow;
+        public override DateTimeOffset GetUtcNow() => start.AddMinutes(Minutes).AddSeconds(Seconds);
     }
 
     protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage req, CancellationToken token)
@@ -89,7 +91,7 @@ internal sealed class UpdateChecks : HttpMessageHandler
         File.WriteAllBytes(source.InstallerPath, new byte[Installer.Length]);
         try
         {
-            await UpdateInstaller.StartAsync(source.InstallerPath, ready, default);
+            await UpdateInstaller.StartAsync(source.InstallerPath, ready, true, default);
             throw new Exception("Changed installer accepted");
         }
         catch (InvalidDataException) { }
@@ -102,7 +104,17 @@ internal sealed class UpdateChecks : HttpMessageHandler
         {
             if (name == "update") announcements.Add(value);
         }
-        using var updates = new WindowsUpdates(source, Notify, () => throw new Exception("Unattended install"), clock);
+        var launches = new List<bool>();
+        var restarts = 0;
+        var extracted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        Task StartInstaller(string path, UpdatePackage package, bool background, CancellationToken token)
+        {
+            if (path != source.InstallerPath || package != ready) throw new Exception("Wrong setup");
+            launches.Add(background);
+            return extracted.Task.WaitAsync(token);
+        }
+        WindowsUpdates Create() => new(source, Notify, () => restarts++, clock, StartInstaller);
+        using var updates = Create();
         handler.descriptions = 0;
         handler.feed = Sign(key, "0.1.4.1");
         await updates.CheckWhenDueAsync();
@@ -122,6 +134,36 @@ internal sealed class UpdateChecks : HttpMessageHandler
             throw new Exception("Missing or repeated background update");
         await updates.CheckAsync(true);
         if (handler.descriptions != 4 || handler.requests != 6) throw new Exception("Manual recheck and cache reuse");
-        Console.WriteLine("Signed updates, schedule, retry, version, size, hash and cache checks passed.");
+        clock.Seconds = 9;
+        await updates.InstallWhenIdleAsync(true);
+        await updates.InstallWhenIdleAsync(false);
+        clock.Seconds = 18;
+        await updates.InstallWhenIdleAsync(true);
+        if (launches.Count != 0) throw new Exception("Interrupted an interaction");
+        clock.Seconds = 19;
+        var pending = updates.InstallWhenIdleAsync(true);
+        await updates.InstallWhenIdleAsync(true);
+        await updates.CheckAsync(false);
+        if (launches is not [true] || restarts != 0 || !updates.Installing || handler.descriptions != 4)
+            throw new Exception("Repeated or premature handoff");
+        extracted.SetResult();
+        await pending;
+        if (restarts != 1) throw new Exception("Missing restart after extraction");
+
+        // A rollback can start the old app. Automatic retries must be spaced out, manual retries still work.
+        using var rollback = Create();
+        await rollback.CheckWhenDueAsync();
+        clock.Minutes = 21;
+        await rollback.InstallWhenIdleAsync(true);
+        if (launches.Count != 1) throw new Exception("Restart loop");
+        await rollback.InstallAsync("0.1.5.1");
+        if (launches is not [true, false] || restarts != 2) throw new Exception("Missing manual retry");
+        clock.Minutes = 61;
+        using var retry = Create();
+        await retry.CheckWhenDueAsync();
+        clock.Seconds += 10;
+        await retry.InstallWhenIdleAsync(true);
+        if (launches is not [true, false, true]) throw new Exception("Missing automatic retry");
+        Console.WriteLine("Signed updates, cache, idle delay, handoff, rollback and retry checks passed.");
     }
 }

@@ -74,13 +74,36 @@ function controls(draft) {
         <output></output>
       </div>
       ${isWindows ? `<p class="unavailable">Сейчас фон останется непрозрачным. Для эффекта нужна Windows 11 версии 22H2 или новее с включённой прозрачностью.</p>` :
-        `${wallpapers(draft)}<button type="button" class="account" data-account>${icon('account') + labelText('Учётная запись')}</button>`}
+        `${wallpapers(draft)}
+         <button type="button" class="auto-permission" hidden>
+           <span>${icon('update') + labelText('Автообновление')}</span><span class="permission-state"></span>
+         </button>
+         <button type="button" class="account" data-account>${icon('account') + labelText('Учётная запись')}</button>`}
       <p role="alert" hidden>Не удалось сохранить оформление. Попробуй ещё раз.</p>
     </div>
     <div class="confirm">
       <button type="button" data-dismiss class="minor">${labelText('Отмена')}</button>
       <button type="button" data-save class="commit">${labelText('Готово') + icon('check')}</button>
     </div>`;
+}
+
+function bindUpdatePermission(dialog) {
+  const button = dialog.querySelector('.auto-permission');
+  const status = button.querySelector('.permission-state');
+  async function refresh(open = false) {
+    try {
+      const allowed = await call('updatePermission', {open});
+      if (typeof allowed !== 'boolean') return;
+      button.hidden = false;
+      status.textContent = allowed ? 'Включено' : 'Разрешить';
+    } catch {
+      status.textContent = 'Недоступно';
+    }
+  }
+  button.onclick = () => refresh(true);
+  const unsubscribe = on('active', active => { if (active && dialog.open) refresh(); });
+  dialog.addEventListener('close', unsubscribe, {once:true});
+  refresh();
 }
 
 // Keep the original DOM in place so cancelling preserves scroll, unsaved text and undo.
@@ -150,7 +173,10 @@ export function chooseAppearance(root, dev) {
   updateLevel();
   root.append(dialog);
   dialog.showModal();
-  if (!isWindows) bindWidgetPreview(dialog, dev, draft);
+  if (!isWindows) {
+    bindWidgetPreview(dialog, dev, draft);
+    bindUpdatePermission(dialog);
+  }
   if (isWindows) dialog.querySelector('input:checked').focus({ preventScroll:true });
   return new Promise(resolve => {
     dialog.onclose = () => {

@@ -65,6 +65,12 @@ html[data-glass=off] .appearance:has([name=transparent]:checked) .unavailable{di
 .appearance .confirm .commit:hover{background:color-mix(in srgb,var(--paper) 89%,var(--check))}
 .appearance .confirm .minor{flex:1;background:var(--control);color:var(--fg);justify-content:center}
 .appearance .confirm .minor:hover{background:var(--over,#ffffff19)}
+.appearance .auto-permission{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;
+  padding:12px 0;gap:8px;min-height:48px;width:100%;margin-top:16px;border-top:1px solid var(--hair);
+  background:none;color:var(--fg);font-size:14px;font-weight:650}
+.auto-permission>span{display:flex;align-items:center;gap:8px}
+.auto-permission svg{width:18px;height:18px}
+.auto-permission .permission-state{color:var(--accent);font-size:13px;margin-left:auto}
 .appearance .account{background:none;margin-top:6px;font-size:13px;font-weight:630;min-height:44px}
 .appearance .choices{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin-bottom:23px;gap:12px}
 .appearance .choices button{background:none;gap:11px;font-size:12px;font-weight:640;padding-bottom:5px}
