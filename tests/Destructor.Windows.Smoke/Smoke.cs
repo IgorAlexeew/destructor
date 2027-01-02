@@ -358,20 +358,26 @@ internal sealed class Smoke : Form
                 const bounds = node => node.getBoundingClientRect();
                 const middle = box => box.y + box.height / 2;
                 const correct = (label, color) => {
-                    const dot = label.querySelector('.edge-swatch');
-                    const checked = label.querySelector('input').checked;
-                    const mark = dot.querySelector('svg');
-                    const text = bounds(label.querySelector('.ink'));
-                    return getComputedStyle(dot).backgroundColor === color &&
-                        getComputedStyle(mark).opacity === (checked ? '1' : '0') &&
-                        Math.abs(middle(bounds(dot)) - middle(text)) <= 1 &&
-                        text.left - bounds(dot).right >= 6 && bounds(label).height >= 40;
+                    const radio = label.querySelector('input');
+                    const mark = label.querySelector('.edge-mark');
+                    for (const animation of mark.getAnimations()) animation.finish();
+                    const rail = getComputedStyle(label,'::after');
+                    const land = bounds(label.querySelector('.edge-landscape'));
+                    return rail.backgroundColor === color && parseFloat(rail.right) > 0 &&
+                        Math.abs(2 * parseFloat(rail.top) + parseFloat(rail.height) - land.height) < 1 &&
+                        getComputedStyle(mark).opacity === (radio.checked ? '1' : '0') &&
+                        getComputedStyle(label).outlineStyle === (radio.checked ? 'solid' : 'none') &&
+                        land.width >= 54 && land.height >= 40;
                 };
-                return bounds(b).left - bounds(a).right >= 12 &&
+                const caption = bounds(document.querySelector('.edge-caption'));
+                const selected = document.querySelector('.edge-option :checked');
+                return bounds(a).left - caption.right >= 12 && bounds(b).left - bounds(a).right >= 8 &&
+                    Math.abs(middle(bounds(a)) - middle(caption)) <= 1 &&
+                    document.querySelector('[data-edge-name]').textContent === selected.getAttribute('aria-label') &&
                     correct(a, 'rgb({{accent.R}}, {{accent.G}}, {{accent.B}})') &&
                     correct(b, 'rgb({{gray.R}}, {{gray.G}}, {{gray.B}})');
             })()
-            """) == "true", "centred edge swatches match the native marker in both modes");
+            """) == "true", "landscape previews show the selected edge and both native colours");
     }
 
     private async Task TestAppearanceAsync(Device device, LocalPage page, PanelBackdrop backdrop)
@@ -484,6 +490,7 @@ internal sealed class Smoke : Form
         await WaitFor(".appearance [value=light]:checked");
         await WaitFor(".appearance [name=edge][value=gray]:checked");
         await WaitFor(".appearance [name=blur][aria-valuetext='0%']");
+        await AssertEdgePickerAsync(backdrop.Current);
         await ClickAsync(".appearance [name=transparent]");
         await ClickAsync(".appearance [value=dark]");
         await ClickAsync(".appearance [value=pine]");

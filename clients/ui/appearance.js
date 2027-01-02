@@ -1,6 +1,6 @@
 import { call, on, isWindows } from './platform.js';
 import { bindWidgetPreview, widgetPreview } from './widget-preview.js';
-import { icon, labelText, papers, northArt } from './artwork.js';
+import { icon, labelText, papers, northArt, edgeLandscape } from './artwork.js';
 import { palettes } from './palettes.js';
 import { shade } from './view.js';
 
@@ -98,14 +98,21 @@ function wallpapers(draft) {
   return `<h3>Фон приложения</h3><div class="choices">${Object.entries(papers).map(choice).join('')}</div>`;
 }
 
+const edgeLabels = { accent:'В цвет акцента', gray:'Серая' };
+
 function edgePicker(draft) {
-  const option = (gray, label) => `<label class="edge-option">
-    <input type="radio" name="edge" value="${gray ? 'gray' : 'accent'}" ${gray === draft.grayEdge ? 'checked' : ''}>
-    <span class="edge-swatch" aria-hidden="true">${icon('check')}</span>${labelText(label)}
+  const selected = draft.grayEdge ? 'gray' : 'accent';
+  const option = ([key, label]) => `<label class="edge-option" title="${label}">
+    <input type="radio" name="edge" aria-label="${label}" value="${key}" ${key === selected ? 'checked' : ''}>
+    ${edgeLandscape}
+    <span class="edge-mark" aria-hidden="true">${icon('check')}</span>
   </label>`;
   return `<div class="edge-picker" role="radiogroup" aria-labelledby="edge-label">
-    <h3 id="edge-label">Цвет полоски</h3>
-    <div class="edge-options">${option(false, 'Акцент')}${option(true, 'Серый')}</div>
+    <div class="edge-caption">
+      <h3 id="edge-label">Полоска у края</h3>
+      <small data-edge-name>${edgeLabels[selected]}</small>
+    </div>
+    <div class="edge-options">${Object.entries(edgeLabels).map(option).join('')}</div>
   </div>`;
 }
 
@@ -218,7 +225,10 @@ export function chooseAppearance(root, dev) {
       dialog.querySelector('[data-accent-name]').textContent = accents[draft.accent].name;
     }
     if (target.name === 'transparent') draft.transparent = target.checked;
-    if (target.name === 'edge') draft.grayEdge = target.value === 'gray';
+    if (target.name === 'edge') {
+      draft.grayEdge = target.value === 'gray';
+      dialog.querySelector('[data-edge-name]').textContent = edgeLabels[target.value];
+    }
     if (target.type === 'range') draft[target.name] = target.valueAsNumber;
     updateLevel();
     previewPanel(root, draft);

@@ -29,6 +29,15 @@ const labelText=value=>`<span class="ink">${escapeText(value)}</span>`;
 const two=n=>String(n).padStart(2,'0');
 const glyph=(action,symbol,label,cls='icon',flags='')=>`<button type="button" class="${cls}" data-do="${action}" title="${escapeText(label)}" aria-label="${escapeText(label)}" ${flags}>${icon(symbol)}</button>`;
 export {icon, miniBrand, labelText, glyph, escapeText, two};
+export const edgeLandscape = `<svg viewBox="0 0 74 44" preserveAspectRatio="xMidYMid slice" class="edge-landscape" aria-hidden="true">
+  <path fill="currentColor" opacity=".10" d="M0 25 14 15 24 24 36 14 46 21 55 18 74 34V44H0Z"/>
+  <path fill="currentColor" opacity=".36" d="m0 39 13-9 5-6 4 2 15-17 18 20 4-2 15 8v9H0Z"/>
+  <path fill="currentColor" opacity=".33" d="m37 9 2 11 5 6-1-3 9 9 15 8h7v-5l-15-8-4 2Z"/>
+  <path fill="currentColor" opacity=".82" d="m24 24 13-15-1 6-3 2-1 4-1-3zm14-12 5 5 6 8-7-6-2-4Z"/>
+  <path fill="var(--base)" opacity=".8" d="m0 31 16 6 9-4 5 2 11-2 17 2 16-7v16H0Z"/>
+  <path fill="currentColor" opacity=".22" d="m0 40 14-1 9 1zm26-2 30-1-4 2zm12 4 18-1 10 1z"/>
+</svg>`;
+
 function illustrations(){
   let seed=812;
   const rand=()=>((seed=(seed*1664525+1013904223)>>>0)/4294967296);
