@@ -1,3 +1,6 @@
+.viewport,.pages{position:relative;display:flex;flex-direction:column;flex:1;min-height:0}
+.viewport{overflow:clip;isolation:isolate}
+.pages .feed[inert]{position:absolute;inset:0;pointer-events:none}
 .feed{position:relative;display:flex;flex:1;min-height:0;flex-direction:column;overflow:auto;overscroll-behavior:contain}
 .feed.primary{padding:1px var(--pad) 10px}
 .feed>*{flex:none}

@@ -2,7 +2,6 @@ using System.Runtime.InteropServices;
 
 namespace Destructor.Windows;
 
-// TickCount64 keeps timing independent of both timer jitter and wall clock changes.
 internal sealed class PanelMotion
 {
     private long started;
@@ -18,7 +17,7 @@ internal sealed class PanelMotion
         Opening = open;
         from = Progress;
         started = now;
-        duration = animate ? (open ? 230 : 170) * Math.Abs(Target - from) : 0;
+        duration = animate ? (open ? 144 : 112) * Math.Abs(Target - from) : 0;
         if (!Moving) Progress = Target;
     }
 
@@ -26,7 +25,8 @@ internal sealed class PanelMotion
     {
         if (!Moving) return;
         var t = Math.Clamp((now - started) / duration, 0, 1);
-        Progress = from + (Target - from) * t * t * (3 - 2 * t);
+        var eased = Opening ? t * (2 - t) : t * t * (3 - 2 * t);
+        Progress = from + (Target - from) * eased;
         if (t == 1)
         {
             Progress = Target;
@@ -55,8 +55,6 @@ internal readonly record struct PanelPlacement(Rectangle Bounds, int Gap)
     // Include the path between the marker and the panel so resting at the edge keeps it open.
     public bool Contains(Point cursor) => Rectangle.FromLTRB(Bounds.Left, Bounds.Top,
         Bounds.Right + Gap, Bounds.Bottom).Contains(cursor);
-
-    public int LeftAt(double progress) => Bounds.Left + (int)Math.Round(Gap * (1 - progress));
 
     public static double ScaleAt(Point cursor)
     {

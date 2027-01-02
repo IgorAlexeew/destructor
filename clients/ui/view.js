@@ -1,9 +1,10 @@
 import { labelText, glyph, icon, miniBrand, escapeText, two, heroPrint, drawArt,
-  picker, completionButton, papers, northArt, symbolFor, miniature, emblem } from './artwork.js';
+  picker, completionButton, northArt, symbolFor, miniature, emblem } from './artwork.js';
 
 export const listNames = { main:'Главное', pile:'Куча', history:'Выполненные' };
 export const root = document.getElementById('root');
 const mobile = () => root.classList.contains('android');
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 
 function network(dev) {
   if (!dev.offline) return '';
@@ -24,10 +25,13 @@ function blank(list){
 function destination(dev){
   const board=dev.board;
   const active=dev.card?.to||dev.list;
-  const cell=(key,scene)=>`<button class="destination" data-do="list" data-list="${key}" aria-pressed="${active===key}">
-    <span class="route-title"><span class="label ink">${listNames[key]}</span><span class="amount digits">${two(board[key].length)}</span></span>
-    ${drawArt(scene)}
-    <i class="select-mark">${icon('check')}</i><span class="landing">${icon('last')}${labelText('В конец')}</span></button>`;
+  const cell=(key,scene)=>{
+    const face=`<span class="route-title"><span class="label ink">${listNames[key]}</span><span class="amount digits">${two(board[key].length)}</span></span>
+      ${drawArt(scene)}`;
+    return `<button class="destination" data-do="list" data-list="${key}" aria-pressed="${active===key}">
+      ${face}<span class="daylight" aria-hidden="true">${face}</span>
+      <i class="select-mark">${icon('check')}</i><span class="landing">${icon('last')}${labelText('В конец')}</span></button>`;
+  };
   return `<div class="route split" role="group" aria-label="${dev.card?'Список задачи':'Открыть список'}" data-to="${active}">
     ${cell('main','summit')}${cell('pile','cairn')}</div>`;
 }
@@ -87,12 +91,92 @@ export function feed(dev, list = dev.screen) {
   return `<div class="feed ${list==='main'?'primary':list}" data-screen="${list}" aria-label="${listNames[list]}">${listBody(dev.board,list)}</div>`;
 }
 
+function pages(dev) {
+  return `<div class="viewport"><div class="pages">${feed(dev)}</div></div>`;
+}
+
+export function finishSlide() {
+  const track = root.querySelector('.pages');
+  const leaving = track?.querySelector('.feed[inert]');
+  if (!leaving) return;
+  for (const animation of track.getAnimations()) animation.cancel();
+  leaving.remove();
+  track.firstElementChild.style.removeProperty('transform');
+}
+reducedMotion.addEventListener('change', finishSlide);
+
+function slide(track, dev, previous) {
+  const current = track.querySelector('.feed:not([inert])');
+  current.classList.remove('arrive');
+  if (reducedMotion.matches) {
+    finishSlide();
+    track.innerHTML = feed(dev);
+    return;
+  }
+  const motion = track.getAnimations()[0];
+  const returning = track.querySelector(`[data-screen="${dev.screen}"]`);
+  if (motion && returning) {
+    current.inert = true;
+    returning.inert = false;
+    // reverse() at time zero would jump to the opposite end before the first frame.
+    if (!motion.currentTime && returning === track.lastElementChild) finishSlide();
+    else motion.reverse();
+    return;
+  }
+  finishSlide();
+  const order = ['main', 'pile', 'history'];
+  const shift = order.indexOf(dev.screen) > order.indexOf(previous) ? 100 : -100;
+  current.inert = true;
+  current.style.transform = `translateX(${-shift}%)`;
+  track.insertAdjacentHTML('afterbegin', feed(dev));
+  // Both lists ride the same track so a second tap can reverse it in place.
+  const animation = track.animate([{transform:`translateX(${shift}%)`}, {transform:'none'}],
+    { duration:340, easing:'cubic-bezier(.34,.13,.23,1)', fill:'both' });
+  animation.onfinish = () => {
+    if (track.isConnected && animation.playState === 'finished') finishSlide();
+  };
+}
+
+export function switchList(dev, previous) {
+  const track = root.querySelector('.pages');
+  track.dataset[previous] = scrollArea().scrollTop;
+  setDestination(root, dev.list);
+  if (previous === 'history' || dev.screen === 'history') {
+    const button = root.querySelector('.old');
+    const {action, label} = historyAction(dev);
+    button.dataset.do = action;
+    button.innerHTML = label;
+    const add = root.querySelector('.footer .add');
+    if (add) add.hidden = dev.screen === 'history';
+    if (!reducedMotion.matches) {
+      button.animate([{opacity:.3,transform:'translateX(-6px)'},{opacity:1,transform:'none'}],
+        {duration:220,easing:'ease-out'});
+    }
+  }
+  slide(track, dev, previous);
+  sizeContent();
+  const area = scrollArea();
+  area.scrollTop = Number(track.dataset[dev.screen] || 0);
+  shade(area);
+}
+
+function historyAction(dev) {
+  return dev.screen === 'history'
+    ? { action:'cancel', label:icon('back') + labelText('К списку') }
+    : { action:'history', label:icon('history') + labelText('Выполненные') };
+}
+
+function historyButton(dev) {
+  const {action, label} = historyAction(dev);
+  return `<button class="old" data-do="${action}">${label}</button>`;
+}
+
 function footer(dev){
   const desktop=dev.kind==='desktop', pinned=dev.pinned;
   const system=desktop?glyph('pin','pin',pinned?'Открепить панель':'Закрепить панель','icon',`aria-pressed="${pinned}"`)+glyph('close','close','Закрыть панель'):'';
-  if(dev.screen==='history')return `<footer class="footer"><button class="old" data-do="cancel">${icon('back')}${labelText('К списку')}</button><div class="actions">${system}</div></footer>`;
-  return `<footer class="footer"><button class="old" data-do="history">${icon('history')}${labelText('Выполненные')}</button>
-    <div class="actions">${glyph('new','plus','Добавить задачу','icon add')}${system}</div></footer>`;
+  const settings=desktop?glyph('appearance','picture','Оформление панели','icon appearance-button','aria-haspopup="dialog"'):'';
+  const add=glyph('new','plus','Добавить задачу','icon add',dev.screen==='history'?'hidden':'');
+  return `<footer class="footer">${historyButton(dev)}${settings}<div class="actions">${add}${system}</div></footer>`;
 }
 export function confirmText(card){
   return !card.id?'Добавить':card.to!==card.from?'Перенести':'Сохранить';
@@ -111,39 +195,21 @@ function editSheet(card) {
 }
 
 function mobileHeader(dev){
-  const done=dev.screen==='history';
-  return `<header class="mobile-head">
-    <button class="old" data-do="${done?'cancel':'history'}">${icon(done?'back':'history')}${labelText(done?'К списку':'Выполненные')}</button>
-    <button class="paper-choice" data-do="papers" aria-haspopup="dialog">${icon('picture')}${labelText('Фон')}</button>
+  return `<header class="mobile-head">${historyButton(dev)}
+    <button class="paper-choice" data-do="appearance" aria-haspopup="dialog">${icon('picture')}${labelText('Оформление')}</button>
   </header>`;
-}
-function paperPicker(paperDraft){
-  const item=([key,label])=>`<button data-do="paper" data-paper="${key}" aria-pressed="${paperDraft===key}"><span class="sample">${northArt(key,true)}<i>${icon('check')}</i></span>${label}</button>`;
-  return `<div class="paper-layer">
-    <button class="dismiss" data-do="cancel-paper" tabindex="-1" aria-label="Закрыть без изменений"></button>
-    <section class="paper-picker" role="dialog" aria-modal="true" aria-labelledby="wall-title">
-      <header><h2 class="ink" id="wall-title">Фон</h2>${glyph('cancel-paper','close','Закрыть без изменений')}</header>
-      <div class="choices">${Object.entries(papers).map(item).join('')}</div>${account()}
-      <div class="confirm"><button class="minor" data-do="cancel-paper">${labelText("Отмена")}</button>
-        <button class="commit" data-do="apply-paper">${labelText("Готово")}${icon('check')}</button></div>
-    </section>
-  </div>`;
 }
 function mobileContent(dev){
   const add=dev.card?'':glyph('new','plus','Добавить задачу','icon add');
-  return `<div class="mobile-view" ${dev.paperDraft?'inert':''}>${network(dev)}<div class="space">
-    ${dev.card?editSheet(dev.card):mobileHeader(dev)+feed(dev)}
+  return `<div class="mobile-view">${network(dev)}<div class="space">
+    ${dev.card?editSheet(dev.card):mobileHeader(dev)+pages(dev)}
     <footer class="mobile-dock">${destination(dev)}${add}</footer>
-  </div></div>${dev.paperDraft?paperPicker(dev.paperDraft):''}`;
-}
-
-function account() {
-  return `<button class="account" data-do="account" aria-label="Учётная запись">${icon('account')}${labelText('Учётная запись')}</button>`;
+  </div></div>`;
 }
 
 function panel(dev) {
   return `<div class="panel surface">${network(dev)}<div class="space">${destination(dev)}
-    ${dev.card?editSheet(dev.card):feed(dev)+footer(dev)}</div></div>`;
+    ${dev.card?editSheet(dev.card):pages(dev)+footer(dev)}</div></div>`;
 }
 
 function signIn(dev) {
@@ -161,9 +227,9 @@ export function paint(dev, animate = false) {
   if (!dev.signedIn) notice('');
   root.className = 'scene ' + dev.kind;
   root.innerHTML = !dev.signedIn ? signIn(dev) : mobile()
-    ? `<div class="glass">${northArt(dev.paperDraft || dev.backdrop)}<div class="surface">${mobileContent(dev)}</div></div>`
+    ? `<div class="glass">${northArt(dev.backdrop)}<div class="surface">${mobileContent(dev)}</div></div>`
     : panel(dev);
-  if (animate) root.querySelector('.surface')?.classList.add('arrive');
+  if (animate) root.querySelector('.sheet,.feed')?.classList.add('arrive');
   sizeContent();
 }
 // Insert independently of paint() so a completed download never replaces the list or draft.
@@ -193,7 +259,7 @@ export function showUpdate(version, installing, disabled) {
 
 export function sizeContent() {
   root.querySelectorAll('textarea').forEach(sizeField);
-  const list = root.querySelector('.feed.primary');
+  const list = root.querySelector('.feed.primary:not([inert])');
   const lead = list?.querySelector('.hero');
   if (lead && !mobile()) list.classList.toggle('anchored',list.clientHeight >= lead.offsetHeight + 124);
   const scroller = scrollArea();
@@ -208,9 +274,10 @@ export function sizeContent() {
   if (scroller) shade(scroller);
 }
 export function scrollArea() {
-  return root.querySelector('.feed.anchored .tail') || root.querySelector('.feed,.edit-main');
+  return root.querySelector('.feed.anchored:not([inert]) .tail') || root.querySelector('.feed:not([inert]),.edit-main');
 }
 export function shade(el) {
+  if (el.closest('.feed[inert]')) return;
   const top = el.scrollTop;
   const shade=Math.min(1,Math.max(0,top)/75);
   el.style.setProperty('--veil', shade);

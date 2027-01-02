@@ -217,7 +217,7 @@ export function paintPending() {
 }
 export function capture() {
   const rows=new Map();
-  for(const row of root.querySelectorAll('[data-id]')){
+  for(const row of root.querySelectorAll('.feed:not([inert]) [data-id]')){
     rows.set(row.dataset.id,{y:row.getBoundingClientRect().top,lead:row.classList.contains('hero')});
   }
   return { rows,scroll:scrollArea()?.scrollTop || 0 };

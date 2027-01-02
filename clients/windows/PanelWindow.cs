@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Runtime.InteropServices;
 using Microsoft.Web.WebView2.WinForms;
 
@@ -5,8 +6,10 @@ namespace Destructor.Windows;
 
 internal sealed class PanelWindow : Form
 {
-    private readonly WebView2 browser = new() { Dock = DockStyle.Fill, DefaultBackgroundColor = Color.FromArgb(24, 30, 30) };
-    private readonly System.Windows.Forms.Timer timer = new() { Interval = 60 };
+    private readonly WebView2 browser = new() { Dock = DockStyle.Fill, DefaultBackgroundColor = Color.Transparent };
+    private readonly PanelBackdrop backdrop = new();
+    private readonly System.Windows.Forms.Timer timer = new() { Interval = 30 };
+    private readonly Stopwatch clock = Stopwatch.StartNew();
     private readonly EdgeTrigger edge = new();
     private readonly PanelMotion motion = new();
     private readonly EdgeMarkers? markers;
@@ -14,6 +17,7 @@ internal sealed class PanelWindow : Form
     private string? monitor;
     private long nextPositionCheck;
     private bool automaticClose;
+    private bool animating;
     private readonly NotifyIcon tray;
     private readonly Device device;
     private readonly LocalPage page;
@@ -29,14 +33,19 @@ internal sealed class PanelWindow : Form
         AutoScaleMode = AutoScaleMode.None;
         FormBorderStyle = FormBorderStyle.None;
         StartPosition = FormStartPosition.Manual;
-        BackColor = browser.DefaultBackgroundColor;
+        BackColor = Color.Black;
         ShowInTaskbar = false;
         TopMost = true;
         Controls.Add(browser);
-        page = new LocalPage(browser, device, Conceal);
+        page = new LocalPage(browser, device, Conceal, PreviewAppearance);
 
         var menu = new ContextMenuStrip();
         menu.Items.Add("Открыть задачи", null, (_, _) => Reveal());
+        menu.Items.Add("Оформление панели", null, (_, _) =>
+        {
+            Reveal();
+            page.Notify("appearance");
+        });
         menu.Items.Add("Учётная запись", null, (_, _) =>
         {
             Reveal();
@@ -82,6 +91,28 @@ internal sealed class PanelWindow : Form
 
     protected override bool ShowWithoutActivation => hover;
 
+    private void PreviewAppearance(PanelAppearance appearance) =>
+        page.Notify("glassAvailable", backdrop.Apply(Handle, appearance));
+
+    protected override void WndProc(ref Message message)
+    {
+        base.WndProc(ref message);
+        // WM_SETTINGCHANGE, WM_DWMCOMPOSITIONCHANGED
+        if (message.Msg is 0x001A or 0x031E && IsHandleCreated && !Disposing && page?.Ready.IsCompletedSuccessfully == true)
+            PreviewAppearance(backdrop.Current);
+    }
+
+    // Keep the same composition surface at full opacity and during fades.
+    protected override CreateParams CreateParams
+    {
+        get
+        {
+            var parameters = base.CreateParams;
+            parameters.ExStyle |= 0x80000; // WS_EX_LAYERED
+            return parameters;
+        }
+    }
+
     protected override void OnHandleCreated(EventArgs e)
     {
         base.OnHandleCreated(e);
@@ -101,7 +132,7 @@ internal sealed class PanelWindow : Form
         if (!Visible)
         {
             page.Notify("active", false);
-            markers?.Refresh(Environment.TickCount64);
+            markers?.Refresh(clock.ElapsedMilliseconds);
         }
         timer.Start();
         updates?.Check(false);
@@ -119,7 +150,7 @@ internal sealed class PanelWindow : Form
     private void CheckEdge(object? sender, EventArgs e)
     {
         var cursor = Cursor.Position;
-        var now = Environment.TickCount64;
+        var now = clock.ElapsedMilliseconds;
         var interacting = Control.MouseButtons != MouseButtons.None || tray.ContextMenuStrip!.Visible;
         if (!Visible)
         {
@@ -152,9 +183,9 @@ internal sealed class PanelWindow : Form
                 Conceal(automatic: true);
             else if (!motion.Opening && automaticClose && (inside || hold))
                 Reveal(true);
-            if (motion.Moving) RenderMotion(now);
         }
-        timer.Interval = motion.Moving || edge.Waiting ? 16 : 60;
+        var tracking = edge.Waiting || (automaticClose && Visible);
+        timer.Interval = tracking ? 10 : Visible ? 60 : 30;
     }
 
     private void Reveal(bool byHover = false)
@@ -166,16 +197,13 @@ internal sealed class PanelWindow : Form
         if (!Visible || !motion.Opening)
         {
             markers?.Hide();
-            var now = Environment.TickCount64;
-            motion.Begin(true, now, PanelMotion.AnimationsEnabled);
             if (!Visible) PositionAt(Cursor.Position);
-            RenderMotion(now);
+            Animate(true);
             if (!Visible)
             {
                 Show();
                 page.Notify("active", true);
             }
-            timer.Interval = 16;
         }
         if (!byHover) Activate();
     }
@@ -186,10 +214,32 @@ internal sealed class PanelWindow : Form
     {
         if (!Visible) return;
         automaticClose = automatic;
-        var now = Environment.TickCount64;
-        motion.Begin(false, now, PanelMotion.AnimationsEnabled);
-        timer.Interval = 16;
+        Animate(false);
+    }
+
+    private async void Animate(bool opening)
+    {
+        var now = clock.ElapsedMilliseconds;
+        motion.Begin(opening, now, PanelMotion.AnimationsEnabled);
         RenderMotion(now);
+        if (animating || !motion.Moving) return;
+        animating = true;
+        try
+        {
+            while (motion.Moving)
+            {
+                // Wait for composition off the UI thread, only while the panel is fading.
+                await Task.Run(WaitForFrame);
+                if (IsDisposed || !motion.Moving) return;
+                RenderMotion(clock.ElapsedMilliseconds);
+            }
+        }
+        finally { animating = false; }
+    }
+
+    private static void WaitForFrame()
+    {
+        if (DwmFlush() != 0) Thread.Sleep(15);
     }
 
     private void RenderMotion(long now)
@@ -202,9 +252,8 @@ internal sealed class PanelWindow : Form
             markers?.Refresh(now);
             return;
         }
-        // Move only within the outer margin, without resizing or reflowing WebView2.
-        Left = placement.LeftAt(motion.Progress);
-        Opacity = Math.Max(.01, motion.Progress);
+        var alpha = (byte)Math.Max(1, Math.Round(255 * motion.Progress));
+        SetLayeredWindowAttributes(Handle, 0, alpha, 2 /* LWA_ALPHA */);
     }
 
     private void PositionAt(Point point)
@@ -227,6 +276,12 @@ internal sealed class PanelWindow : Form
         }
         base.Dispose(disposing);
     }
+
+    [DllImport("user32.dll")]
+    private static extern bool SetLayeredWindowAttributes(IntPtr window, uint key, byte alpha, uint flags);
+
+    [DllImport("dwmapi.dll")]
+    private static extern int DwmFlush();
 
     [DllImport("dwmapi.dll")]
     private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attribute, in int value, int size);

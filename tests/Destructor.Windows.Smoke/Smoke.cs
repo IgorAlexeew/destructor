@@ -40,7 +40,7 @@ internal sealed class Smoke : Form
                 await UpdateChecks.RunAsync(Path.Combine(folder.FullName, "Updates"));
                 await TestStartupAsync().WaitAsync(TimeSpan.FromSeconds(35));
                 await TestHostAsync().WaitAsync(TimeSpan.FromSeconds(55));
-                Console.WriteLine("WebView2, startup, login, storage, CRUD, undo, logout, account switching and activation checks passed.");
+                Console.WriteLine("WebView2, startup, appearance, login, storage, CRUD, undo, logout, account switching and activation checks passed.");
             }
             catch (Exception e) { Console.Error.WriteLine(e); Environment.ExitCode = 1; }
             finally { Close(); }
@@ -80,19 +80,24 @@ internal sealed class Smoke : Form
         var layout = PanelPlacement.At(work, 1.5);
         Require(zone == new Rectangle(-6, 295, 6, 450) && layout.Contains(new Point(-1, 520))
             && !layout.Contains(new Point(0, 520)), "DPI and the edge-to-panel corridor");
-        Require(layout.LeftAt(0) + layout.Bounds.Width == work.Right && layout.LeftAt(1) == layout.Bounds.Left,
-            "motion stays on its monitor");
+        Require(layout.Bounds.Right == work.Right - 18 && work.Contains(layout.Bounds),
+            "panel rests inside its monitor");
         var motion = new PanelMotion();
         motion.Begin(true, 0, true);
-        motion.Advance(115);
-        Require(motion.Moving && motion.Progress == .5, "continuous reveal");
-        motion.Begin(false, 115, true);
-        motion.Advance(150);
+        motion.Advance(48);
+        Require(motion.Moving && motion.Progress is > .5 and < .6, "early visibility");
+        motion.Begin(false, 48, true);
+        motion.Advance(72);
         var reversing = motion.Progress;
-        motion.Begin(true, 150, true);
+        motion.Begin(true, 72, true);
         Require(reversing is > 0 and < .5 && motion.Progress == reversing, "reverse in place");
-        motion.Advance(400);
+        motion.Advance(216);
         Require(!motion.Moving && motion.Progress == 1, "settle");
+        motion.Begin(false, 300, true);
+        motion.Advance(412);
+        Require(!motion.Moving && motion.Progress == 0, "fade out");
+        motion.Begin(true, 450, false);
+        Require(!motion.Moving && motion.Progress == 1, "instant reveal");
         motion.Begin(false, 500, false);
         Require(!motion.Moving && motion.Progress == 0, "system animations disabled");
         var testZone = EdgeTrigger.Zone(new Rectangle(-16000, -16000, 1920, 1080), 1.5);
@@ -106,7 +111,9 @@ internal sealed class Smoke : Form
             Require(bitmap.GetPixel(3, 225).R > 210, "visible orange marker");
         }
         var edge = new EdgeTrigger();
-        Require(!edge.ShouldShow(true, 1) && edge.ShouldShow(true, 261), "dwell");
+        Require(!edge.ShouldShow(true, 1) && !edge.ShouldShow(false, 60)
+            && !edge.ShouldShow(true, 80) && !edge.ShouldShow(true, 154)
+            && edge.ShouldShow(true, 155), "brief crossings reset the edge dwell");
         edge.Opened(true);
         Require(!edge.ShouldHide(false, true, 5000) && !edge.ShouldHide(false, false, 5001)
             && edge.ShouldHide(false, false, 5651), "pin");
@@ -153,7 +160,8 @@ internal sealed class Smoke : Form
     private async Task TestHostAsync()
     {
         using var device = NewDevice();
-        var page = new LocalPage(browser, device, () => { });
+        var backdrop = new PanelBackdrop();
+        var page = new LocalPage(browser, device, () => { }, value => backdrop.Apply(Handle, value));
         await page.StartAsync();
         await page.Ready;
         await WaitFor(".login");
@@ -169,13 +177,18 @@ internal sealed class Smoke : Form
         var raw = await LoginAsync(device, page);
         await WaitFor(".hero");
         await TakeScreenshotAsync("main");
+        await TestAppearanceAsync(device, page, backdrop);
         await TestFooterAsync();
         await TestScrollingAsync();
-        await ClickAsync("[data-list=pile]");
-        await WaitFor(".feed.pile .row");
-        await ClickAsync(".row .copy-part");
+        await ClickAsync(".destination[data-list=pile]");
+        await ClickAsync(".feed.pile:not([inert]) .row .copy-part");
         await WaitFor(".editor .title");
         await TakeScreenshotAsync("edit");
+        page.Notify("appearance");
+        await ClickAsync(".appearance [value=frost]");
+        await ClickAsync(".appearance .minor");
+        await WaitFor("#root[data-theme=night]:not(:has(dialog)) .editor .title");
+        Require(await Web.ExecuteScriptAsync("!!document.querySelector('.title').value") == "true", "keep draft on theme preview");
         var installs = new List<string>();
         page.InstallUpdate = version => { installs.Add(version); return Task.CompletedTask; };
         page.Notify("update", "0.1.5.1");
@@ -286,6 +299,69 @@ internal sealed class Smoke : Form
         Require(storage.Read<Session>() == null && storage.Read<Snapshot>() == null, "clear account");
     }
 
+    private async Task TestAppearanceAsync(Device device, LocalPage page, PanelBackdrop backdrop)
+    {
+        await WaitFor("#root[data-theme=night] .hero");
+        await ClickAsync(".appearance-button");
+        await WaitFor(".appearance [value=night]:checked");
+        await WaitFor(".appearance [name=transparency]:disabled");
+        await TakeScreenshotAsync("theme-picker");
+        await ClickAsync(".appearance [value=pine]");
+        await ClickAsync(".appearance [name=transparent]");
+        await WaitFor("#root[data-theme=pine] .appearance [name=transparency]:enabled");
+        await TakeScreenshotAsync("theme-preview");
+        Require(backdrop.Current == new PanelAppearance("pine", true, 30) && storage.Read<PanelAppearance>() == null,
+            "preview without saving");
+        await ClickAsync(".appearance .minor");
+        await WaitFor("#root[data-theme=night]:not(:has(dialog))");
+        Require(backdrop.Current == PanelAppearance.Default && storage.Read<PanelAppearance>() == null, "cancel preview");
+
+        page.Notify("appearance");
+        await ClickAsync(".appearance [value=frost]");
+        await ClickAsync(".appearance [name=transparent]");
+        await Web.ExecuteScriptAsync("""
+            (() => {
+                const slider = document.querySelector('.appearance input[type=range]');
+                slider.value = 19;
+                slider.dispatchEvent(new Event('input',{bubbles:true}));
+            })()
+            """);
+        await ClickAsync(".appearance [data-save]");
+        await WaitFor("#root[data-theme=frost]:not(:has(dialog))");
+        var expected = new PanelAppearance("frost", true, 19);
+        using (var reopened = NewDevice())
+        {
+            var state = (InitialState)(await reopened.DispatchAsync("init", default))!;
+            Require(state.Appearance == expected && state.SignedIn, "theme and level survive restart");
+        }
+        foreach (var invalid in new[] { expected with { Theme = "other" }, expected with { Transparency = 35 } })
+        {
+            try
+            {
+                await device.DispatchAsync("appearance", JsonSerializer.SerializeToElement(invalid, JsonSerializerOptions.Web));
+                throw new InvalidOperationException("Invalid preference accepted");
+            }
+            catch (InvalidDataException) { }
+        }
+        Require(storage.Read<PanelAppearance>() == expected, "invalid preferences do not overwrite existing settings");
+        page.Notify("glassAvailable", false);
+        await WaitFor("html[data-glass=off]");
+        Require(await Web.ExecuteScriptAsync("getComputedStyle(document.querySelector('.panel')).getPropertyValue('--opacity').trim()==='1'") == "true",
+            "unsupported transparency has an opaque fallback");
+        await TakeScreenshotAsync("frost");
+        await ClickAsync(".appearance-button");
+        await ClickAsync(".appearance [name=transparent]");
+        await ClickAsync(".appearance [value=pine]");
+        await ClickAsync(".appearance [data-save]");
+        await WaitFor("#root[data-theme=pine]:not(:has(dialog))");
+        await TakeScreenshotAsync("pine");
+        await ClickAsync(".appearance-button");
+        await ClickAsync(".appearance [value=night]");
+        await ClickAsync(".appearance [data-save]");
+        await WaitFor("#root[data-theme=night]:not(:has(dialog))");
+        Require(storage.Read<PanelAppearance>() == new PanelAppearance("night", false, 19), "remember level while disabled");
+    }
+
     private async Task TestFooterAsync()
     {
         var normal = ClientSize;
@@ -332,7 +408,8 @@ internal sealed class Smoke : Form
             (() => {
                 const f = document.querySelector('.footer');
                 const box = e => e.getBoundingClientRect();
-                const buttons = [...f.querySelectorAll('button')].map(box);
+                const buttons = [...f.querySelectorAll('button')].map(box).filter(r => r.width > 0);
+                if (buttons.length !== 5) return false;
                 const center = r => (r.top + r.bottom) / 2;
                 const ink = e => [...e.querySelectorAll('svg,.ink')].filter(n => box(n).width > 1);
                 const narrow = [...f.querySelectorAll('button')].some(b => {
@@ -371,8 +448,42 @@ internal sealed class Smoke : Form
                 """) == "true", "scroll without clipping the leading task");
             await WaitFor(".tail.scrolled");
             await TakeScreenshotAsync("scroll");
+            await TestNavigationAsync();
         }
         finally { ClientSize = normal; }
+    }
+
+    private async Task TestNavigationAsync()
+    {
+        Require(await Web.ExecuteScriptAsync("""
+            (() => {
+                const route = document.querySelector('.route');
+                const track = document.querySelector('.pages');
+                const main = route.querySelector('[data-list=main]');
+                const pile = route.querySelector('[data-list=pile]');
+                const y = track.querySelector('.tail').scrollTop;
+                const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+                pile.click();
+                main.click();
+                if (track.getAnimations().length || track.children.length !== 1 ||
+                    !track.querySelector('.primary:not([inert])')) return false;
+                pile.click();
+                const slide = track.getAnimations()[0];
+                if (!track.querySelector('.pile:not([inert])') ||
+                    (reduced ? slide || track.children.length !== 1 : !slide || !track.querySelector('.primary[inert]')))
+                    return false;
+                if (slide) slide.currentTime = 125;
+                main.click();
+                return route.isConnected && track.isConnected && main.getAttribute('aria-pressed') === 'true' &&
+                    (reduced || track.getAnimations()[0] === slide) &&
+                    track.querySelector('.primary:not([inert]) .tail').scrollTop === y && y > 0;
+            })()
+            """) == "true", "tab reversal preserves the selector, focusable list and scroll position");
+        await WaitFor(".pages:not(:has(.feed[inert])) .primary .tail.scrolled");
+        await ClickAsync("[data-do=history]");
+        await WaitFor(".feed.history:not([inert])");
+        await ClickAsync(".footer [data-do=cancel]");
+        await WaitFor(".pages:not(:has(.feed[inert])) .primary .tail.scrolled");
     }
 
     private async Task ClickAsync(string selector)

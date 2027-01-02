@@ -2,23 +2,24 @@ import { call, on, isWindows } from './platform.js';
 import { Workspace } from './workspace.js';
 import { draft, locate, saveCommand, iconNames } from './board.js';
 import { browseIcons, selectIcon } from './icon-picker.js';
+import { preferences, previewPanel, chooseAppearance } from './appearance.js';
 import { papers } from './artwork.js';
 import { root, paint, confirmDialog, confirmText, renderUndo, sizeField, shade, scrollArea,
-  sizeContent, setDestination, showUpdate, notice } from './view.js';
+  sizeContent, setDestination, switchList, showUpdate, notice } from './view.js';
 import { bindDrag, dragging } from './drag.js';
 import { capture, settle, paintPending, filling, toggleCompletion, stopAllCompletions } from './completion.js';
 
 const workspace = new Workspace(call);
 const dev = {
   kind: isWindows ? 'desktop' : 'android', list: 'main', screen: 'main',
-  pinned: false, backdrop: 'fjord', paperDraft: null, card: null, signedIn: false,
+  pinned: false, backdrop: 'fjord', appearance: preferences(), card: null, signedIn: false,
   get board() { return workspace.board; },
   get offline() { return workspace.offline; }
 };
 let updateVersion = null, installing = false;
 let writing = false, reading = null, undoTimer, undoText, hostActive = true;
 const modal = () => root.querySelector('dialog[open]');
-const editing = () => !!(dev.card || dev.paperDraft || modal());
+const editing = () => !!(dev.card || modal());
 const errorText = error => {
   if (error.status === 412 || error.status === 404) return 'Список изменился на другом устройстве. Проверь новое положение задачи.';
   if (error.status === 422 || error.status === 400) return 'Проверь название, заметку и положение задачи.';
@@ -68,11 +69,13 @@ function go(list) {
   if (list !== 'history') dev.list = list;
   dev.screen = list;
   dev.card = null;
-  dev.paperDraft = null;
 }
 function changeScreen(list) {
+  if (dev.screen === list) return;
+  const previous = dev.screen;
   go(list);
-  paintCurrent(true);
+  if (previous === 'edit' || dev.board.revision === null) return paintCurrent(true);
+  switchList(dev, previous);
 }
 function restoreScroll(y) {
   paintCurrent();
@@ -105,7 +108,7 @@ function expired() {
 async function refresh(force = false) {
   if (reading) return reading;
   if (!dev.signedIn || installing || writing || dragging() || filling() || (!force && (editing() || !hostActive))) return;
-  const previous = dev.board;
+  const previous = dev.board, wasOffline = dev.offline;
   reading = (async()=>{
     try {
       const changed = await workspace.refresh();
@@ -116,7 +119,7 @@ async function refresh(force = false) {
     } catch (error) {
       if (error.status === 401) { expired(); notice('Сессия истекла. Войди снова.'); }
       else if (dev.signedIn && !editing() && !dragging()) {
-        restoreScroll(scrollArea()?.scrollTop || 0);
+        if (dev.offline !== wasOffline) restoreScroll(scrollArea()?.scrollTop || 0);
         if (previous.revision === null || error.status===412) notice(errorText(error));
       }
     } finally { reading = null; }
@@ -154,7 +157,7 @@ async function apply(command, revision, message, target, undoing = false) {
     notice('');
     announceChange(message);
     if (!stay || target) go(target || dev.list);
-    paintCurrent();
+    paintCurrent(!!keepDraft);
     if (stay) settle(before);
     else reveal(saved ? (command.id || workspace.undo?.id) : null);
     if (workspace.cacheFailed) notice('Сохранено на сервере. Не удалось обновить копию на устройстве.');
@@ -230,11 +233,15 @@ async function account() {
     catch { notice('Не удалось завершить сессию на сервере. Повтори при подключении.'); }
   }
 }
-function changePaper(key) {
-  if (!Object.hasOwn(papers,key)) return;
-  dev.paperDraft=key;
-  root.querySelector('.scenery use').setAttribute('href','#bg-'+key);
-  for(const node of root.querySelectorAll('[data-paper]'))node.setAttribute('aria-pressed',String(node.dataset.paper===key));
+async function appearance() {
+  if (installing || writing || dragging() || filling() || modal()) return;
+  const choice = chooseAppearance(root, dev);
+  syncShell();
+  const result = await choice;
+  syncShell();
+  if (dev.signedIn && !dev.card && dev.visibleRevision !== dev.board.revision)
+    restoreScroll(scrollArea()?.scrollTop || 0);
+  if (result === 'account') await account();
 }
 function selectList(list) {
   if (dev.card) {
@@ -245,15 +252,13 @@ function selectList(list) {
 }
 function back() {
   if (installing) return;
-  if (modal()) return modal().close('cancel');
+  if (modal()) { if (!modal().inert) modal().close('cancel');return; }
   if (dragging()) return cancelDrag();
   if (writing) return;
-  if (dev.paperDraft) { dev.paperDraft=null;restoreScroll(paperScroll);return; }
   if (dev.card || dev.screen==='history') return changeScreen(dev.list);
   if (dev.list==='pile') return changeScreen('main');
   call('hide').catch(()=>{});
 }
-let paperScroll = 0;
 async function execute(button) {
   const action=button.dataset.do;
   // A refresh may land between a gesture and its animation finishing.
@@ -273,7 +278,7 @@ async function execute(button) {
     case 'history': changeScreen('history');break;
     case 'edit': edit(id);break;
     case 'new': edit();break;
-    case 'cancel': case 'cancel-paper': back();break;
+    case 'cancel': back();break;
     case 'commit': await save();break;
     case 'icons': browseIcons(root,dev.card.art);break;
     case 'choose-art':
@@ -293,19 +298,7 @@ async function execute(button) {
       }
       break;
     case 'online': await refresh(true);break;
-    case 'papers':
-      paperScroll=scrollArea().scrollTop;
-      dev.paperDraft=dev.backdrop;
-      paintCurrent();
-      scrollArea().scrollTop=paperScroll;
-      root.querySelector('[data-paper][aria-pressed=true]').focus({preventScroll:true});
-      break;
-    case 'paper': changePaper(button.dataset.paper);break;
-    case 'apply-paper':
-      dev.backdrop=dev.paperDraft;
-      await call('background',{name:dev.backdrop});
-      back();break;
-    case 'account': await account();break;
+    case 'appearance': await appearance();break;
     case 'pin':
       dev.pinned=!dev.pinned;
       await call('pin',{enabled:dev.pinned});
@@ -342,7 +335,7 @@ root.addEventListener('scroll',e=>{if(e.target.matches('.feed,.edit-main,.tail')
 document.addEventListener('keydown',e=>{
   if (installing || e.isComposing || modal()) return;
   if (e.key==='Escape') { e.preventDefault();back();return; }
-  if (!dev.signedIn || writing || dev.paperDraft || dragging())return;
+  if (!dev.signedIn || writing || dragging())return;
   if (dev.card && e.key==='Enter' && (e.ctrlKey || e.target.matches('.title'))) {
     e.preventDefault();save();return;
   }
@@ -366,7 +359,7 @@ document.addEventListener('keydown',e=>{
 // The hero is fixed, but wheel gestures anywhere on the list scroll the remaining tasks.
 root.addEventListener('wheel',e=>{
   if (e.ctrlKey || !e.target.closest('.feed.anchored') || e.target.closest('.tail')) return;
-  const tail=root.querySelector('.feed.anchored .tail');
+  const tail=e.target.closest('.feed.anchored').querySelector('.tail');
   if (!tail || tail.scrollHeight <= tail.clientHeight) return;
   e.preventDefault();
   const unit=e.deltaMode===1?22:e.deltaMode===2?tail.clientHeight:1;
@@ -394,6 +387,8 @@ function initialize(state) {
   dev.signingIn=false;
   dev.pinned=!!state.pinned;
   dev.backdrop=Object.hasOwn(papers,state.backdrop)?state.backdrop:'fjord';
+  dev.appearance=preferences(state.appearance);
+  previewPanel(root,dev.appearance);
   workspace.load(state.signedIn?state.cache:null);
   go('main');
   paintCurrent();
@@ -410,6 +405,7 @@ on('notice',text=>{if (!dev.signedIn){dev.signingIn=false;paintCurrent();}notice
 on('active',active=>{hostActive=active;if (active)refresh();});
 on('route',navigate);
 on('account',account);
+on('appearance',appearance);
 on('back',back);
 on('expired',expired);
 call('init').then(initialize).catch(()=>{

@@ -3,7 +3,8 @@ using System.Text.Json;
 
 namespace Destructor.Windows;
 
-internal sealed record InitialState(bool SignedIn, bool Pinned, JsonElement? Cache, string? Error = null);
+internal sealed record InitialState(bool SignedIn, bool Pinned, JsonElement? Cache, PanelAppearance Appearance,
+    string? Error = null);
 
 internal sealed class Device(DeviceStorage storage, ApiConnection api, Action<Uri> openBrowser) : IDisposable
 {
@@ -19,7 +20,8 @@ internal sealed class Device(DeviceStorage storage, ApiConnection api, Action<Ur
         if (session?.ExpiresAt <= DateTimeOffset.UtcNow)
             Clear();
         var copy = session == null ? null : storage.Read<Snapshot>();
-        return new InitialState(session != null, Pinned, copy?.Session == session?.Id ? copy?.Board : null, error);
+        return new InitialState(session != null, Pinned, copy?.Session == session?.Id ? copy?.Board : null,
+            PanelAppearance.Load(storage), error);
     }
 
     private void Clear()
@@ -63,6 +65,11 @@ internal sealed class Device(DeviceStorage storage, ApiConnection api, Action<Ur
     {
         if (op == "hold") { Hold = value.GetProperty("enabled").GetBoolean(); return null; }
         if (op == "pin") { Pinned = value.GetProperty("enabled").GetBoolean(); return null; }
+        if (op == "appearance")
+        {
+            storage.Save(PanelAppearance.Parse(value));
+            return null;
+        }
 
         await operations.WaitAsync();
         try

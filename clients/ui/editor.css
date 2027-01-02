@@ -43,8 +43,9 @@
   .confirm .minor:hover{background:#ffffff15}
 }
 @media(prefers-reduced-motion:no-preference){
-  .arrive .sheet,.arrive .feed{animation:appear .24s cubic-bezier(.15,.7,.25,1)}
-  @keyframes appear{from{transform:translateY(7px);opacity:.35}to{transform:none;opacity:1}}
+  .arrive{animation:appear .28s cubic-bezier(.18,.75,.22,1)}
+  .feed.arrive{--enter:-12px}
+  @keyframes appear{from{transform:translateY(var(--enter,16px));opacity:.2}to{transform:none;opacity:1}}
 }
 @container(max-width:355px){
   .palette{gap:7px}

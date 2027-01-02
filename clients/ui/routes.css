@@ -3,22 +3,28 @@
 .route .destination{position:relative;min-width:0;isolation:isolate;overflow:hidden;min-height:86px;padding:13px 15px;align-items:flex-start;justify-content:flex-start;gap:7px;line-height:1;text-align:left;border-radius:13px;color:#c1cac4;transition:box-shadow .2s,transform .15s}
 .route .label{font-weight:770;font-size:16px;letter-spacing:-.04em}
 .route .amount{font:500 11px/1 var(--mono);letter-spacing:-.03em;opacity:.72;margin-top:3px}
-.route .select-mark{width:17px;height:17px;border-radius:50%;background:#29312f;color:var(--paper);display:grid;place-items:center;position:absolute;bottom:13px;left:15px;opacity:0;transition:opacity .2s,transform .28s;transform:scale(.6)}
-.route button[aria-pressed=true] .select-mark{opacity:1;transform:none}
+.route .select-mark{width:17px;height:17px;border-radius:50%;background:#29312f;color:var(--paper);display:grid;place-items:center;position:absolute;bottom:13px;left:15px;opacity:0;transition:opacity .12s,transform .18s;transform:scale(.65)}
+.route button[aria-pressed=true] .select-mark{opacity:1;transform:none;transition:opacity .14s .16s,transform .23s .16s cubic-bezier(.16,.88,.25,1.22)}
 .route .select-mark svg{width:13px;height:13px;stroke-width:2.4}
 .route.split .destination{background:#2b3231;box-shadow:0 0 0 1px #ffffff0f inset}
-.route.split .destination[aria-pressed=true]{color:var(--ink);background:var(--paper);box-shadow:none}
-.disc{transform:translateY(var(--rise,0px));transition:transform .47s cubic-bezier(.15,.78,.27,1),fill .35s}
-.route.split .print{width:79%;height:auto;max-height:100%;opacity:.68;--rock:#a9b5b0;--snow:#2b3231;--sun:#6e7c77;--rise:27px;transform-origin:100% 100%;transition:opacity .27s,transform .4s cubic-bezier(.17,.72,.26,1)}
-.route.split button[aria-pressed=true] .print{--rise:0px;--rock:#253431;--snow:var(--paper);--sun:#ff7640;opacity:1;transform:scale(1.05)}
+/* Reveal the lit illustration and its dark lettering together, starting at the sun. */
+.route .daylight{position:absolute;inset:0;z-index:2;display:flex;align-items:inherit;justify-content:inherit;
+  padding:inherit;pointer-events:none;color:var(--ink);background:var(--paper);
+  clip-path:circle(0% at 78% 64%);transition:clip-path .32s cubic-bezier(.48,.04,.32,1)}
+.route [aria-pressed=true] .daylight{clip-path:circle(112% at 78% 64%)}
+.route .select-mark,.route .landing{z-index:3}
+.scene .route .destination[aria-pressed=true]:focus-visible{outline-color:var(--ink)}
+@property --rise{syntax:"<length>";inherits:true;initial-value:0px}
+.disc{transform:translateY(var(--rise,0px))}
+.route.split .print{height:auto;opacity:.68;--rock:#a9b5b0;--snow:#2b3231;--sun:#6e7c77;--rise:27px;transform-origin:100% 100%;transition:opacity .27s,--rise .42s cubic-bezier(.2,.62,.24,1)}
+.route.split .daylight .print{--rock:#253431;--snow:var(--paper);--sun:#ff7640;opacity:1;transform:scale(1.05)}
+.route.split button[aria-pressed=true] .daylight .print{--rise:0px}
 .route{margin-inline:var(--pad)}
 .route.split [aria-pressed=false] .amount{opacity:.9}
 .route.split [aria-pressed=true] .amount{opacity:.82}
 @media (hover:hover) and (pointer:fine){
  .route.split .destination[aria-pressed=false]:hover{color:var(--fg);background:#35403d;box-shadow:0 0 0 1px #b4c6bc38 inset}
- .route.split .destination[aria-pressed=false]:hover .print{opacity:.93;transform:scale(1.025);--snow:#35403d;--rise:19px}
- .route.split .destination[aria-pressed=true]:hover{box-shadow:0 0 0 1px #ffffffcc inset}
- .route.split .destination[aria-pressed=true]:hover .print{transform:scale(1.07)}
+ .route.split .destination[aria-pressed=false]:hover>.print{opacity:.93;--snow:#35403d;--rise:19px}
  .route .destination:hover .amount{opacity:1}
 }
 .route .destination:active:not(.over){transform:scale(.987)}

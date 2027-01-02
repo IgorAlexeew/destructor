@@ -1,5 +1,7 @@
 .android .glass{background:#142025}
 .android .scenery{--sky-top:18px;position:absolute;inset:var(--sky-top) 0 0;mask-image:linear-gradient(transparent,black 29px);width:100%;height:calc(100% - var(--sky-top));stroke:none;pointer-events:none;z-index:-3}
+/* Keep the detailed landscape on its own layer during list transitions. */
+.android .scenery{transform:translateZ(0)}
 .android .glass:has(.network) .scenery{--sky-top:58px}
 .android .glass:before{content:"";position:absolute;inset:0;background:linear-gradient(180deg,#0b171c84 0,#09191ea8 54px,#11212873 70px,#15222600 101px,#14222600 29%,#111d2085 42%,#0e191cd6 57%,#0f191ce6 83%,#101918f5 100%);pointer-events:none;z-index:-2}
 .android .surface{background:transparent;--pad:18px;--muted:#c0cec9}
@@ -10,13 +12,16 @@
 .mobile-head svg{width:18px;height:18px;stroke-width:1.9;filter:drop-shadow(0 1px 4px #10222170)}
 .android .drag-tip{justify-content:center;text-shadow:0 1px 3px #14261d;background:#0d1e20a8}
 .android .network{background:#0d1c20d9;min-height:44px}
-.android .space{--sky-gap:clamp(66px,27cqw,97px);
-  background:linear-gradient(180deg,rgb(10 27 30 / calc(.93 * var(--sky-shade,0))),transparent 55%)}
+.android .space{--sky-gap:clamp(66px,27cqw,97px);isolation:isolate}
+.android .space:before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;
+  background:linear-gradient(180deg,#0a1b1eed,transparent 55%);opacity:var(--sky-shade,0)}
+.android .space:has(.feed[inert]):before{transition:opacity .24s}
 .android .space .feed{padding-top:var(--sky-gap);padding-bottom:10px;scrollbar-width:none;mask-image:linear-gradient(transparent,black 10px,black calc(100% - 7px),transparent)}
 .android .network+.space .mobile-head,.android .network+.space .editor .confirm{background:linear-gradient(180deg,#0d1d23c7,#0d1d2377 69%,transparent)}
 .android .network+.space .editor .confirm{padding-top:12px;margin-inline:calc(-1 * var(--pad));padding-inline:var(--pad)}
 .android .edit-main{margin-inline:calc(-1 * var(--pad))}
-.android .feed,.android .edit-main{box-shadow:inset 0 184px 100px -55px rgb(11 26 28 / var(--veil,0))}
+.android .viewport,.android .edit-main{box-shadow:inset 0 184px 100px -55px rgb(11 26 28 / var(--sky-shade,0))}
+.android .viewport:has(.feed[inert]){transition:box-shadow .24s}
 .android .network+.space{--sky-gap:clamp(28px,calc(27cqw - 44px),53px)}
 .android .hero{min-height:167px;padding:16px 18px 15px;box-shadow:0 12px 22px -14px #0317218a;border-radius:17px}
 .android .hero .task-text{padding:7px 0 5px}
@@ -33,10 +38,13 @@
 .android .pile .row{min-height:68px}
 .android .pile .remind{min-height:52px;background:#172827fa;color:#f6faf8;border:1px solid #ffffff14}
 .android .history .task-name{color:#d0dfd9}
-.android .feed.primary:has(.hero){background:linear-gradient(transparent calc(var(--sky-gap) - 25px),#102123dc calc(var(--sky-gap) - 4px),#102123d1 calc(var(--sky-gap) + 10px),transparent calc(var(--sky-gap) + 105px))}
-.android .feed:is(.pile,.history){background:linear-gradient(transparent calc(var(--sky-gap) - 46px),#102022ce var(--sky-gap),#101e1ef8 calc(var(--sky-gap) + 52px),#101e1ee0 315px)}
+/* The landscape and its shading stay still while the lists move over them. */
+.android .viewport:before,.android .viewport:after{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;opacity:0;transition:opacity .3s}
+.android .viewport:before{background:linear-gradient(transparent calc(var(--sky-gap) - 25px),#102123dc calc(var(--sky-gap) - 4px),#102123d1 calc(var(--sky-gap) + 10px),transparent calc(var(--sky-gap) + 105px))}
+.android .viewport:after{background:linear-gradient(transparent calc(var(--sky-gap) - 46px),#102022ce var(--sky-gap),#101e1ef8 calc(var(--sky-gap) + 52px),#101e1ee0 315px)}
+.android .viewport:has(.primary:not([inert]) .hero):before,
+.android .viewport:has(.feed:not(.primary,[inert])):after{opacity:1}
 .android .feed.history h2{margin-top:5px;color:#f4f6ef;text-shadow:0 1px 4px #091a16}
-.android .feed:has(.blank){background:linear-gradient(transparent 90px,#10201ec9 250px)}
 .android .blank{color:#f3f6f0;text-shadow:0 1px 6px #132626}
 .android .mobile-dock{display:flex;gap:11px;flex:none;align-items:center;padding:13px var(--pad) 8px;background:linear-gradient(transparent,#0f191a5c 65%)}
 .mobile-dock .route{margin:0;min-width:0;flex:1}
@@ -61,14 +69,7 @@
 .android .palette button:not([aria-pressed=true]){background:#ffffff0d}
 .android .palette button:not([aria-pressed=true]):hover{background:#ffffff19}
 .android .editor .icon-title{padding-block:13px}
-.paper-layer{position:absolute;inset:0;display:flex;align-items:flex-end;z-index:7}
-.paper-layer .dismiss{position:absolute;inset:0;background:linear-gradient(transparent 35%,#0a11142b 52%,#090f0fd1)}
-.paper-picker{width:100%;position:relative;overflow:auto;max-height:100%;background:#17201f;border:1px solid #f6fff612;border-width:1px 0 0;padding:12px var(--pad) 0;border-radius:24px 24px 0 0;box-shadow:0 -4px 38px #09131242;animation:openPicker .27s cubic-bezier(.15,.86,.27,1)}
 @keyframes openPicker{from{transform:translateY(12%);opacity:.2}}
-.paper-picker header{display:flex;align-items:center;justify-content:space-between;padding:0 0 13px}
-.paper-picker h2{font-size:21px;letter-spacing:-.04em}
-.paper-picker header button{width:44px;height:44px;margin-right:-7px}
-.choices{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px}
 .choices button{display:flex;flex-direction:column;font-size:12px;font-weight:620;letter-spacing:-.012em;color:#bbc8c3;gap:9px;min-width:0}
 .choices .sample{display:block;position:relative;width:100%;height:90px;overflow:hidden;border-radius:12px;isolation:isolate;border:1px solid #ffffff1f}
 .choices .swatch{width:100%;height:100%;stroke:none}
@@ -78,11 +79,9 @@
 .choices [aria-pressed=true]{color:var(--fg)}
 .choices [aria-pressed=true] .sample{outline:2px solid var(--paper);outline-offset:1px}
 .choices [aria-pressed=true] i{display:grid}
-.paper-picker .confirm{border:0;padding:20px 0 16px;justify-content:space-between}
-.paper-picker .commit{flex:0 0 58%}
-.android .glass:has(.paper-picker):after{position:absolute;bottom:0;left:0;right:0;height:20px;content:"";background:#17201f;z-index:-1}
 @container(max-width:343px){
- .android .space,.android .paper-picker{--pad:15px}
+ .android .space{--pad:15px}
+ .android .mobile-head button{padding-inline:8px;gap:6px}
  .android .mobile-dock{gap:10px}
  .mobile-dock .add{width:50px;height:50px}
  .mobile-dock .route .destination{min-height:64px;padding:10px;gap:4px}
@@ -93,11 +92,9 @@
  .android .row .task-name{font-size:14.5px}
  .android .hero .task-note{font-size:12px}
  .android .feed h2{margin:17px 0 5px}
- .choices{gap:7px}
- .choices .sample{height:76px}
 }
 @container(max-width:301px){
- .android .space,.android .paper-picker{--pad:12px}
+ .android .space{--pad:12px}
  .mobile-dock .route .amount{display:none}
  .mobile-dock .route .destination{padding-inline:9px}
  .mobile-dock .add{width:46px;height:46px}
@@ -106,14 +103,8 @@
  .android .hero{padding:14px 15px}
  .android .row{gap:5px}
  .android .row .task-name{font-size:14px}
- .choices button{font-size:11.5px}
  .mobile-head button{font-size:12.5px}
 }
 
-.android .paper-picker header h2{letter-spacing:-.022em}
-.android .paper-picker header{min-height:50px}
-.android .paper-picker .choices{gap:12px}
-.android .paper-picker .choices button{gap:13px;letter-spacing:0}
-.android .paper-picker .confirm{padding-block:27px 12px}
 .android .mobile-head{padding-inline:calc(var(--pad) - 8px)}
 .mobile-head button{gap:9px;letter-spacing:0}

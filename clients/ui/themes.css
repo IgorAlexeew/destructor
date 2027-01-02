@@ -1,0 +1,86 @@
+/* These palettes also paint the small previews in both settings sheets. */
+[data-theme=night]{
+  --base:13 25 39;--fg:#f3f7fa;--muted:#d3dfe9;--hair:#e8efff25;
+  --tint:#d7eaff15;--over:#dcecff23;--rim:#d5ecff61;--shade:#06101e33;
+  --paper:#f5f4ec;--ink:#192733;--quiet:#46545e;--accent:#ff9657;
+  --step:#e5edf4;--handle:#c3d2e0;--sheet:#172636;
+}
+[data-theme=pine]{
+  --base:10 39 34;--fg:#f0f7ec;--muted:#deede1;--hair:#e4ffec27;
+  --tint:#d3ffce14;--over:#c6ebcd30;--rim:#cff5cc66;--shade:#041b1847;
+  --paper:#eaf1dc;--ink:#132e27;--quiet:#354f43;--accent:#ff975b;
+  --step:#e1f4dd;--handle:#c7decf;--sheet:#12322c;
+}
+[data-theme=frost]{
+  --base:243 246 242;--fg:#132526;--muted:#243939;--hair:#142a2a27;
+  --tint:#fafdfb48;--over:#203c3b14;--rim:#ffffffb8;--shade:#deeeeb24;
+  --paper:#203435;--ink:#fcfcf6;--quiet:#d7e1de;--accent:#f88347;
+  --step:#152f2b;--handle:#3e5652;--sheet:#ecf2ef;--ember:#a24510;
+  color-scheme:light;
+}
+.desktop{--bg:rgb(var(--base));--control:var(--tint)}
+.desktop[data-theme=frost]{--control:#142f3010}
+.desktop .panel,.mini-panel{
+  background:linear-gradient(151deg,var(--tint),transparent 40%,var(--shade)),rgb(var(--base) / var(--opacity,1));
+  box-shadow:inset 0 0 0 1px var(--rim),inset 0 1px 0 #ffffff17,inset 0 6px 12px -10px #ffffff57;
+}
+/* Only a successful native backdrop may expose the desktop. */
+html[data-glass=on],html[data-glass=on] body{background:transparent}
+html:not([data-glass=on]) .desktop .panel{--opacity:1}
+.desktop .route.split .destination{background:var(--tint);box-shadow:inset 0 0 0 1px var(--hair);color:var(--fg)}
+.desktop .route.split .destination[aria-pressed=false]:hover{background:var(--over)}
+.desktop .route.split .destination>.print{--rock:var(--muted);--snow:var(--bg);opacity:.66}
+.desktop .route.split .destination[aria-pressed=false]:hover>.print{--snow:var(--bg);opacity:.9}
+.desktop .route.split .daylight .print{--rock:var(--ink);--snow:var(--paper)}
+.desktop .select-mark{background:var(--ink)}
+.desktop .hero:not(.ghost){
+  color:var(--ink);border-radius:16px;box-shadow:inset 0 0 0 1px #ffffff42;
+  background:linear-gradient(130deg,var(--paper) 38%,color-mix(in srgb,var(--paper) 94%,var(--accent)));
+}
+.desktop .hero:not(.ghost) :is(.handle,.kicker,.task-note){color:var(--quiet)}
+.desktop .hero .kicker i{background:color-mix(in srgb,currentColor,transparent 70%)}
+.desktop .hero .seal{--edge:var(--ink);--ground:var(--paper)}
+.desktop .hero:not(.ghost) .disc-back{background:var(--accent);opacity:.84}
+.desktop .hero .vignette .topo{color:inherit}
+.desktop .row .handle{color:var(--handle)}
+.desktop .row .handle:hover{background:var(--over);color:var(--ember)}
+.desktop .row .seal{--edge:var(--step)}
+.desktop .row .copy-part:hover .task-name,.desktop .blank{color:var(--fg)}
+.desktop .history .task-name{color:var(--muted)}
+.desktop .pile .remind{background:var(--control);box-shadow:inset 0 0 0 1px var(--hair);color:var(--fg)}
+.desktop .remind :is(b,.remind-title){color:inherit}
+.desktop .footer{background:rgb(var(--base) / .16)}
+.desktop .network{color:#ffd4ab;background:rgb(var(--base) / .55);border-color:var(--hair)}
+.desktop .network time{color:var(--muted)}
+.desktop .network button{color:inherit}
+.desktop .network button:hover{background:var(--over)}
+.desktop[data-theme=frost] .network{color:#883607}
+.desktop[data-theme=frost] .network .lamp{background:#be4e13;box-shadow:0 0 0 4px #be4e1314}
+.desktop .footer :is(.old,.snack,.icon){color:var(--muted)}
+.desktop .footer .icon.add{background:var(--accent);color:#152423}
+.desktop .footer .icon.add:hover{background:#ffb889}
+.desktop .footer button:not(.add):hover{background:var(--over);color:var(--fg)}
+.desktop .footer .icon[aria-pressed=true]{color:var(--ember)}
+.desktop .footer .appearance-button{width:38px;height:38px;margin-left:auto}
+.desktop .footer:not(:has(.snack)) .appearance-button+.actions{margin-left:0}
+.desktop .footer:has(.snack) .appearance-button{display:none}
+@container(max-width:355px){
+  .desktop .footer .old{width:44px;padding:0}
+  .desktop .footer .old .ink{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+}
+.desktop :is(.editor,.library) :is(.icon-title h3,textarea.detail-note,.icon-groups h3){color:var(--muted)}
+.desktop .editor textarea::placeholder{color:var(--muted);opacity:.77}
+.desktop :is(.editor,.library) :is(.minor,.more-icons,.palette button,.icon-search){
+  color:var(--fg);background:var(--control);box-shadow:inset 0 0 0 1px var(--hair);
+}
+.desktop :is(.editor,.library) :is(.minor,.more-icons,.palette button):hover{background:var(--over)}
+.desktop :is(.editor,.library) .palette button[aria-pressed=true]{background:var(--paper);color:var(--ink)}
+.desktop .editor .commit:not(:disabled):hover{background:color-mix(in srgb,var(--paper) 90%,var(--accent))}
+.desktop[data-theme=frost] :is(.erase,.snack button){color:#893306}
+.desktop[data-theme=frost] .hero .handle:hover{background:#ffffff1a}
+.desktop[data-theme=frost] .history .seal{--inked:#bc4c17}
+.desktop[data-theme=frost] dialog :is(p,.icon){color:var(--muted)}
+.desktop[data-theme=frost] dialog button[value=yes]{color:var(--fg)}
+.desktop[data-theme=frost] dialog button[value=cancel]{background:var(--control)}
+.desktop .welcome{--fg:#f2f6ef;color:var(--fg)}
+.desktop .welcome .login:hover{background:color-mix(in srgb,var(--paper) 90%,var(--accent))}

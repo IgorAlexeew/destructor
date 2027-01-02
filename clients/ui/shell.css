@@ -26,7 +26,6 @@
 .account{color:var(--muted);margin:16px 0 0;width:100%}
 .account svg{width:18px;height:18px}
 .erase:hover,.account:hover{background:#ffffff08}
-.paper-picker{max-height:100%;overflow:auto}
 .android .feed .handle{touch-action:none}
 .android .mobile-head .old,.android .paper-choice{touch-action:manipulation}
 .android .feed .row+.row:before{display:none}

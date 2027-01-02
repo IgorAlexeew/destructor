@@ -1,4 +1,4 @@
-import { root, feed, listBody, setDestination, listNames, scrollArea, sizeContent, shade } from './view.js';
+import { root, feed, listBody, setDestination, listNames, scrollArea, sizeContent, shade, finishSlide } from './view.js';
 import { escapeText, miniature } from './artwork.js';
 
 let drag;
@@ -7,6 +7,7 @@ export function bindDrag(dev, canMove, move, restore, syncShell) {
   function beginDrag(e) {
     const handle=e.target.closest('.handle');
     if (!handle || !canMove() || e.button!==0 || drag || !e.isPrimary) return;
+    finishSlide();
     const item=handle.closest('[data-id]'),id=item.dataset.id;
     const from=item.dataset.list,task=dev.board[from].find(t=>t.id===id);
     const area=handle.closest('.space');

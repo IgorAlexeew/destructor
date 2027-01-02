@@ -42,7 +42,7 @@ public final class TaskWidget extends AppWidgetProvider {
     private void display(Context context) {
         PendingResult result = goAsync();
         Device.IO.execute(() -> {
-            try { new Device(context).showCachedWidget(false); }
+            try { new Device(context).showCachedWidget(); }
             finally { if (result != null) result.finish(); }
         });
     }
@@ -81,7 +81,8 @@ public final class TaskWidget extends AppWidgetProvider {
         return PendingIntent.getBroadcast(context, 0, intent, FLAGS);
     }
 
-    static void render(Context context, JSONObject preview, boolean signedIn, boolean offline) {
+    static void render(Context context, JSONObject preview, boolean signedIn, boolean offline,
+                       WidgetAppearance appearance) {
         AppWidgetManager manager = AppWidgetManager.getInstance(context);
         int[] widgets = manager.getAppWidgetIds(new ComponentName(context, TaskWidget.class));
         boolean landscape = context.getResources().getConfiguration().orientation == Configuration.ORIENTATION_LANDSCAPE;
@@ -91,12 +92,12 @@ public final class TaskWidget extends AppWidgetProvider {
                     AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT : AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 272);
             int width = options.getInt(landscape ?
                     AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH : AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 345);
-            manager.updateAppWidget(widget, layout(context, preview, signedIn, offline, width, height));
+            manager.updateAppWidget(widget, layout(context, preview, signedIn, offline, width, height, appearance));
         }
     }
 
     static RemoteViews layout(Context context, JSONObject preview, boolean signedIn, boolean offline,
-                              int width, int height) {
+                              int width, int height, WidgetAppearance appearance) {
         RemoteViews views = new RemoteViews(context.getPackageName(), R.layout.tasks);
         int count = preview == null ? 0 : preview.optInt("count");
         JSONArray tasks = preview == null ? new JSONArray() : preview.optJSONArray("items");
@@ -107,8 +108,15 @@ public final class TaskWidget extends AppWidgetProvider {
                 String.format(Locale.ROOT, "%02d", count));
         int maxRows = height < 164 ? 1 : height < 215 ? 2 : 3;
         boolean compact = width < 285 || height < 170;
-        views.setTextViewTextSize(R.id.title0, TypedValue.COMPLEX_UNIT_SP, compact ? 18 : 22);
-        views.setInt(R.id.title0, "setMaxLines", height < 132 ? 1 : 2);
+        int titleSize = width < 240 ? 15 : compact ? 17 : 22;
+        views.setTextViewTextSize(R.id.title0, TypedValue.COMPLEX_UNIT_SP, titleSize);
+        // Keep the entire status visible on a three-cell widget, including "Нет сети".
+        int headerWidth = Math.round(width / Math.max(1f, context.getResources().getConfiguration().fontScale));
+        int fullHeader = offline ? 272 : count >= 100 ? 248 : 230;
+        views.setViewVisibility(R.id.widget_next, headerWidth < fullHeader ? View.GONE : View.VISIBLE);
+        views.setViewVisibility(R.id.widget_mark, headerWidth < fullHeader - 24 ? View.GONE : View.VISIBLE);
+        views.setTextViewTextSize(R.id.widget_label, TypedValue.COMPLEX_UNIT_SP, headerWidth < 240 ? 15 : 16);
+        views.setInt(R.id.title0, "setMaxLines", height < 116 ? 1 : 2);
         for (int i = 0; i < ROWS.length; i++) {
             JSONObject task = tasks == null ? null : tasks.optJSONObject(i);
             boolean visible = i == 0 || task != null && i < maxRows;
@@ -131,6 +139,7 @@ public final class TaskWidget extends AppWidgetProvider {
             views.setContentDescription(ICONS[i], context.getString(R.string.complete, title));
             views.setOnClickPendingIntent(ICONS[i], complete(context, id, preview.optLong("revision")));
         }
+        appearance.apply(views);
         return views;
     }
 

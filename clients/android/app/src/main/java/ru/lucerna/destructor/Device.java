@@ -30,7 +30,7 @@ final class Device {
         vault.delete("login");
         vault.delete("board");
         vault.delete("preview");
-        TaskWidget.render(app, null, false, false);
+        renderWidget(null, false, false);
     }
 
     // The launcher and the activity must ignore snapshots left by another login,
@@ -64,6 +64,7 @@ final class Device {
 
     JSONObject init(Uri callback, JSONObject route) throws Exception {
         JSONObject state = new JSONObject().put("backdrop", preferences.getString("backdrop", "fjord"));
+        state.put("appearance", WidgetAppearance.read(preferences).json());
         if (route != null) state.put("route", route);
         JSONObject session = session();
         if (session == null && callback != null) {
@@ -93,10 +94,13 @@ final class Device {
                 }
                 clear();
                 return null;
-            case "background":
-                String key = value.getString("name");
+            case "appearance":
+                String key = value.getString("backdrop");
                 if (!key.matches("fjord|taiga|aurora|graphite")) throw new IllegalArgumentException();
-                preferences.edit().putString("backdrop", key).apply();
+                var editor = preferences.edit().putString("backdrop", key);
+                WidgetAppearance.parse(value).save(editor);
+                if (!editor.commit()) throw new IOException("Cannot save appearance");
+                showCachedWidget();
                 return null;
             case "cache":
                 JSONObject active = session();
@@ -121,15 +125,25 @@ final class Device {
         JSONObject previous = readCache("preview", account);
         if (previous != null && previous.getLong("revision") > preview.getLong("revision")) return;
         saveCache("preview", account, preview);
-        TaskWidget.render(app, preview, true, false);
+        renderWidget(preview, true, false);
     }
 
-    void showCachedWidget(boolean offline) {
+    private void renderWidget(JSONObject preview, boolean signedIn, boolean offline) {
+        if (preferences.getBoolean("widgetOffline", false) != offline)
+            preferences.edit().putBoolean("widgetOffline", offline).apply();
+        TaskWidget.render(app, preview, signedIn, offline, WidgetAppearance.read(preferences));
+    }
+
+    void showCachedWidget() {
+        showCachedWidget(preferences.getBoolean("widgetOffline", false));
+    }
+
+    private void showCachedWidget(boolean offline) {
         try {
             JSONObject account = session();
-            TaskWidget.render(app, account != null ? readCache("preview", account) : null, account != null, offline);
+            renderWidget(account != null ? readCache("preview", account) : null, account != null, offline);
         } catch (Exception unavailable) {
-            TaskWidget.render(app, null, false, true);
+            renderWidget(null, false, true);
         }
     }
 
@@ -137,7 +151,7 @@ final class Device {
         try {
             JSONObject account = session();
             if (account == null) {
-                TaskWidget.render(app, null, false, false);
+                renderWidget(null, false, false);
                 return;
             }
             Api.Result response = Api.top(account);
