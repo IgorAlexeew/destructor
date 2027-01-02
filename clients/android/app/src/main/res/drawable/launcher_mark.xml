@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Lift the wide base by 4% of the visible mask (2.8% of the adaptive layer). -->
+<inset xmlns:android="http://schemas.android.com/apk/res/android"
+    android:drawable="@drawable/mark" android:insetLeft="24%" android:insetRight="24%"
+    android:insetTop="26.4%" android:insetBottom="32%"/>
