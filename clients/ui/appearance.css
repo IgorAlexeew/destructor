@@ -109,19 +109,23 @@ html[data-glass=off] .appearance:has([name=transparent]:checked) .unavailable{di
 .desktop .appearance .settings{flex:1;padding-bottom:0}
 .desktop .appearance .settings-body{display:flex;flex-direction:column;min-height:100%}
 .desktop .appearance .accent-heading{margin-top:13px}
-.edge-picker{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-block:10px}
-.appearance .edge-picker h3{margin:0}
-.edge-options{display:flex;gap:4px;padding:4px;background:var(--control);border-radius:14px;
-  box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--fg) 22%,transparent)}
-.edge-option{position:relative;display:flex;align-items:center;justify-content:center;cursor:pointer;
-  font-size:12px;font-weight:650;gap:8px;padding:0 12px;border-radius:10px;min-height:36px;color:var(--muted)}
-.edge-option i{--rail:var(--accent);width:5px;height:20px;border-radius:3px;
-  background:linear-gradient(#686868,var(--rail) 38% 62%,#686868);
-  box-shadow:0 0 0 1px color-mix(in srgb,currentColor 34%,transparent)}
-.edge-option:has([value=gray]) i{--rail:#ababab}
-.edge-option:has(:checked){background:var(--paper);color:var(--ink);box-shadow:0 1px 6px #0001}
-.edge-option:not(:has(:checked)):hover{background:var(--over)}
-.edge-option:has(:focus-visible){outline:2px solid var(--fg);outline-offset:1px}
+.edge-picker{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px 12px;margin-block:10px}
+.appearance .edge-picker h3{margin:0;text-box:trim-both cap alphabetic}
+.edge-options{display:flex;align-items:center;gap:16px}
+.edge-option{position:relative;display:flex;align-items:center;gap:7px;min-height:40px;border-radius:6px;
+  font-size:13px;font-weight:650;cursor:pointer;color:var(--muted);transition:color .15s}
+.edge-option:has(:checked),.edge-option:hover{color:var(--fg)}
+.edge-option:has(:focus-visible){outline:2px solid var(--fg);outline-offset:3px}
+.edge-swatch{display:grid;place-items:center;flex:none;width:18px;height:18px;border-radius:50%;
+  color:#152423;background:var(--accent);box-shadow:inset 0 0 0 1px #45454524;transition:transform .14s}
+.edge-option input[value=gray]+.edge-swatch{background:#ababab}
+.edge-swatch svg{width:13px;height:13px;stroke-width:2.6;opacity:0}
+/* The edge labels have descenders below the cap box. «Готово» has none. */
+@supports (text-box:trim-both cap alphabetic){
+  .desktop .appearance .edge-picker :is(h3,.ink){position:relative;top:-.07em}
+  .desktop .appearance .commit .ink{top:0}
+}
+@media (hover:hover){.edge-option:hover .edge-swatch{transform:scale(1.09)}}
 .desktop .glass-controls{margin-top:auto;border-top:1px solid var(--hair);padding-top:2px}
 .desktop .glass-toggle{min-height:40px;margin:0 0 4px}
 .desktop .glass-levels{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px}
@@ -129,9 +133,9 @@ html[data-glass=off] .appearance:has([name=transparent]:checked) .unavailable{di
 .desktop .level output{min-width:0}
 .desktop .level input{grid-column:1/-1;grid-row:2;width:100%;height:36px}
 .desktop .appearance .confirm{padding-block:7px 14px}
-@container(max-width:370px){
-  .edge-options{flex:1}
-  .edge-option{flex:auto}
+@container(max-width:320px){
+  .edge-picker{align-items:flex-start;flex-direction:column;gap:4px;margin:12px 0 4px}
+  .edge-options{gap:20px}
 }
 @container(max-width:330px){
   .desktop .glass-levels{grid-template-columns:1fr;gap:6px}

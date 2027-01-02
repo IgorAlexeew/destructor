@@ -114,9 +114,10 @@ internal sealed class PanelWindow : Form
         // WM_POWERBROADCAST / PBT_APMRESUMEAUTOMATIC
         if (message.Msg == 0x0218 && message.WParam == 0x12 && !Disposing && page?.Ready.IsCompletedSuccessfully == true)
             _ = updates?.CheckWhenDueAsync();
-        // WM_SETTINGCHANGE, WM_DWMCOMPOSITIONCHANGED
-        if (message.Msg is 0x001A or 0x031E && IsHandleCreated && !Disposing && page?.Ready.IsCompletedSuccessfully == true)
-            page.Notify("glassAvailable", backdrop.Apply(Handle, backdrop.Current, reset: true));
+        // WM_SETTINGCHANGE, WM_DWMCOMPOSITIONCHANGED, WM_DPICHANGED
+        const int dpiChanged = 0x02E0;
+        if (message.Msg is 0x001A or 0x031E or dpiChanged && IsHandleCreated && !Disposing && page?.Ready.IsCompletedSuccessfully == true)
+            page.Notify("glassAvailable", backdrop.Apply(Handle, backdrop.Current, reset: message.Msg != dpiChanged));
     }
 
     // Keep the same composition surface at full opacity and during fades.

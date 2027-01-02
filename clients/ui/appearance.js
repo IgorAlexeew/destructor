@@ -101,11 +101,11 @@ function wallpapers(draft) {
 function edgePicker(draft) {
   const option = (gray, label) => `<label class="edge-option">
     <input type="radio" name="edge" value="${gray ? 'gray' : 'accent'}" ${gray === draft.grayEdge ? 'checked' : ''}>
-    <i aria-hidden="true"></i>${labelText(label)}
+    <span class="edge-swatch" aria-hidden="true">${icon('check')}</span>${labelText(label)}
   </label>`;
   return `<div class="edge-picker" role="radiogroup" aria-labelledby="edge-label">
-    <h3 id="edge-label">Полоска у края</h3>
-    <div class="edge-options">${option(false, 'В цвет акцента')}${option(true, 'Серая')}</div>
+    <h3 id="edge-label">Цвет полоски</h3>
+    <div class="edge-options">${option(false, 'Акцент')}${option(true, 'Серый')}</div>
   </div>`;
 }
 

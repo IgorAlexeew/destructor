@@ -87,29 +87,37 @@ html:not([data-glass=on]) .desktop .panel{--opacity:1}
 .desktop .welcome{--fg:#f2f6ef;--ember:var(--accent);color:var(--fg)}
 .desktop .welcome .login:hover{background:color-mix(in srgb,var(--paper) 90%,var(--accent))}
 
-/* At high transparency protect just the lettering and controls over contrasting windows. */
+/* DWM limits extreme backdrop values before the web layer. Keep one continuous
+   surface under the list and the toolbar, and reserve the strongest contrast for the current task. */
 html[data-glass=on] .desktop[data-translucent] .panel{
-  --veil:calc(65% - var(--strength) * .5);
-  --underlay:color-mix(in srgb,var(--base) var(--veil),transparent);
-  --control:color-mix(in srgb,var(--base) var(--veil),var(--tint));
+  --tab:color-mix(in srgb,var(--sheet) 86%,var(--fg));
+  --control:color-mix(in srgb,var(--sheet) 55%,transparent);
+  --muted:color-mix(in srgb,var(--fg) 95%,var(--base));
+  --handle:color-mix(in srgb,var(--fg) 83%,var(--base));
+  --quiet:color-mix(in srgb,var(--ink) 85%,var(--paper));
 }
 html[data-glass=on] .desktop[data-translucent] .route.split .destination{background:var(--control)}
 html[data-glass=on] .desktop[data-translucent] .route.split .destination[aria-pressed=false]:hover{
-  background:color-mix(in srgb,var(--control) 84%,var(--fg))
+  background:color-mix(in srgb,var(--sheet) 90%,var(--fg))
 }
-html[data-glass=on] .desktop[data-translucent] .footer{
-  background:color-mix(in srgb,var(--base) var(--veil),transparent)
+html[data-glass=on] .desktop[data-translucent] .route .daylight{
+  color:var(--fg);background:var(--tab);border-radius:inherit;
+  box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--ember) 62%,transparent)
 }
-html[data-glass=on] .desktop[data-translucent] .panel :is(.feed .row,.feed h2,.blank,.editor){
-  background-color:var(--underlay)
+html[data-glass=on] .desktop[data-translucent] .route .daylight .print{--sun:var(--disc)}
+html[data-glass=on] .desktop[data-translucent][data-mode=light] .route .daylight .print{--rock:var(--paper);--snow:var(--ink)}
+html[data-glass=on] .desktop[data-translucent] .route .select-mark{background:var(--accent);color:#152423;outline:none}
+html[data-glass=on] .desktop[data-translucent] .route .destination:focus-visible{outline-color:var(--fg)}
+html[data-glass=on] .desktop[data-translucent] .hero:not(.ghost){
+  background:linear-gradient(130deg,color-mix(in srgb,var(--paper) 93%,var(--sheet)) 36%,
+    color-mix(in srgb,var(--paper) 90%,var(--disc)));
 }
-html[data-glass=on] .desktop[data-translucent] .feed h2{
-  padding:10px 16px 3px;border-radius:13px 13px 0 0;margin-block:16px 0;color:var(--fg)
+html[data-glass=on] .desktop[data-translucent] .hero:not(.ghost) .disc-back{opacity:calc(.7 * var(--settle,1))}
+html[data-glass=on] .desktop[data-translucent] .footer{background:none}
+html[data-glass=on] .desktop[data-translucent] .footer :is(.snack button,.icon[aria-pressed=true]){
+  color:var(--ember);background:color-mix(in srgb,var(--sheet) 88%,transparent)
 }
-html[data-glass=on] .desktop[data-translucent] .feed .row:last-child{border-bottom-left-radius:13px;border-bottom-right-radius:13px}
-html[data-glass=on] .desktop[data-translucent] .pile .row:first-of-type{border-top-left-radius:13px;border-top-right-radius:13px}
-html[data-glass=on] .desktop[data-translucent] .feed h2:has(+.blank){border-radius:13px;padding-block:12px}
-html[data-glass=on] .desktop[data-translucent] .feed .blank{
-  flex:none;align-self:center;margin-block:auto;padding:21px 24px;border-radius:14px
+html[data-glass=on] .desktop[data-translucent] .footer button:not(.add):hover{color:var(--fg);background:var(--sheet)}
+html[data-glass=on] .desktop[data-translucent] .editor{
+  background:color-mix(in srgb,var(--base) 30%,transparent);border-radius:12px 12px 0 0
 }
-html[data-glass=on] .desktop[data-translucent] .editor{border-radius:12px 12px 0 0}

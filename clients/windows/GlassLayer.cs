@@ -4,6 +4,7 @@ using Windows.System;
 using Windows.UI.Composition;
 using Windows.UI.Composition.Desktop;
 using WinRT;
+using CompositionColor = Windows.UI.Color;
 
 namespace Destructor.Windows;
 
@@ -13,8 +14,11 @@ internal sealed class GlassLayer : IAsyncDisposable
     private DispatcherQueueController? queue;
     private Compositor? compositor;
     private DesktopWindowTarget? target;
-    private CompositionBackdropBrush? brush;
+    private CompositionBackdropBrush? backdrop;
+    private CompositionEffectBrush? effect;
+    private CompositionColorBrush? tone;
     private SpriteVisual? surface;
+    private bool light;
 
     public void Attach(IntPtr window)
     {
@@ -25,22 +29,45 @@ internal sealed class GlassLayer : IAsyncDisposable
             queue = Wrap<DispatcherQueueController>(controller);
         }
         compositor ??= new Compositor();
-        brush = compositor.CreateHostBackdropBrush();
+        // The host backdrop already has a fixed blur. Sample the raw backdrop and blur it once.
+        backdrop = compositor.CreateBackdropBrush();
         surface = compositor.CreateSpriteVisual();
         surface.RelativeSizeAdjustment = Vector2.One;
-        surface.Brush = brush;
 
         compositor.As<ICompositorDesktopInterop>().CreateDesktopWindowTarget(window, false, out var raw);
         target = Wrap<DesktopWindowTarget>(raw);
         target.Root = surface;
     }
 
-    // Mix clear glass with the native blurred backdrop. The page sets its own tint independently.
-    public void SetBlur(int percentage)
+    // This composition target is sized in physical pixels. Preserve small steps for fine text,
+    // with more range at the top for large shapes (20 logical pixels at full strength).
+    internal static float Deviation(int percentage, uint dpi)
     {
-        if (surface == null) return;
-        surface.Opacity = percentage / 100f;
-        surface.IsVisible = percentage != 0;
+        var t = percentage / 100f;
+        return (4f + 16f * t) * t * dpi / 96f;
+    }
+
+    public void Update(PanelAppearance appearance, uint dpi)
+    {
+        if (surface == null || compositor == null || backdrop == null) return;
+        var isLight = appearance.Mode == "light";
+        if (effect == null || light != isLight)
+        {
+            using var factory = compositor.CreateEffectFactory(GlassEffect.Create(isLight), [GlassEffect.Amount]);
+            tone ??= compositor.CreateColorBrush();
+            // At 80% transparency keep text readable over white and black windows.
+            // The blend leaves dark pixels alone in dark mode and bright pixels alone in light mode.
+            tone.Color = isLight ? CompositionColor.FromArgb(227, 202, 202, 202)
+                                 : CompositionColor.FromArgb(201, 72, 72, 72);
+            var next = factory.CreateBrush();
+            using var previous = effect;
+            effect = next;
+            effect.SetSourceParameter(GlassEffect.Input, backdrop);
+            effect.SetSourceParameter(GlassEffect.Tone, tone);
+            surface.Brush = effect;
+            light = isLight;
+        }
+        effect.Properties.InsertScalar(GlassEffect.Amount, Deviation(appearance.Blur, dpi));
     }
 
     public void Detach()
@@ -50,8 +77,12 @@ internal sealed class GlassLayer : IAsyncDisposable
         target = null;
         surface?.Dispose();
         surface = null;
-        brush?.Dispose();
-        brush = null;
+        effect?.Dispose();
+        effect = null;
+        tone?.Dispose();
+        tone = null;
+        backdrop?.Dispose();
+        backdrop = null;
     }
 
     public async ValueTask DisposeAsync()

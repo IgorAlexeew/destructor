@@ -37,6 +37,7 @@ internal sealed class Smoke : Form
             try
             {
                 TestEdge();
+                TestBlurScale();
                 await UpdateChecks.RunAsync(Path.Combine(folder.FullName, "Updates"));
                 await TestStartupAsync().WaitAsync(TimeSpan.FromSeconds(35));
                 await TestHostAsync().WaitAsync(TimeSpan.FromSeconds(55));
@@ -334,6 +335,45 @@ internal sealed class Smoke : Form
         Require(storage.Read<Session>() == null && storage.Read<Snapshot>() == null, "clear account");
     }
 
+    private static void TestBlurScale()
+    {
+        foreach (var dpi in new uint[] { 96, 120, 144, 168, 192 })
+        {
+            var values = Enumerable.Range(0, 101).Select(level => GlassLayer.Deviation(level, dpi)).ToArray();
+            Require(values[0] == 0 && values.Zip(values.Skip(1)).All(pair => pair.First < pair.Second),
+                $"every blur step changes the radius at {dpi} DPI");
+            var scale = dpi / 96f;
+            Require(values[25] == 2 * scale && values[50] == 6 * scale && values[75] == 12 * scale && values[100] == 20 * scale,
+                $"blur preserves the logical size of text and shapes at {dpi} DPI");
+        }
+    }
+
+    private async Task AssertEdgePickerAsync(PanelAppearance appearance)
+    {
+        var accent = PanelPalette.Accents[appearance.Accent];
+        var gray = (appearance with { GrayEdge = true }).EdgeColor;
+        Require(await Web.ExecuteScriptAsync($$"""
+            (() => {
+                const [a, b] = document.querySelectorAll('.edge-option');
+                const bounds = node => node.getBoundingClientRect();
+                const middle = box => box.y + box.height / 2;
+                const correct = (label, color) => {
+                    const dot = label.querySelector('.edge-swatch');
+                    const checked = label.querySelector('input').checked;
+                    const mark = dot.querySelector('svg');
+                    const text = bounds(label.querySelector('.ink'));
+                    return getComputedStyle(dot).backgroundColor === color &&
+                        getComputedStyle(mark).opacity === (checked ? '1' : '0') &&
+                        Math.abs(middle(bounds(dot)) - middle(text)) <= 1 &&
+                        text.left - bounds(dot).right >= 6 && bounds(label).height >= 40;
+                };
+                return bounds(b).left - bounds(a).right >= 12 &&
+                    correct(a, 'rgb({{accent.R}}, {{accent.G}}, {{accent.B}})') &&
+                    correct(b, 'rgb({{gray.R}}, {{gray.G}}, {{gray.B}})');
+            })()
+            """) == "true", "centred edge swatches match the native marker in both modes");
+    }
+
     private async Task TestAppearanceAsync(Device device, LocalPage page, PanelBackdrop backdrop)
     {
         var old = JsonSerializer.Deserialize<PanelAppearance>("""{"Theme":"frost","Transparent":true,"Transparency":17}""");
@@ -346,6 +386,7 @@ internal sealed class Smoke : Form
         await WaitFor(".appearance [name=edge][value=accent]:checked");
         await WaitFor(".appearance [value=dark]:checked");
         await WaitFor(".appearance [value=orange]:checked");
+        await AssertEdgePickerAsync(backdrop.Current);
         await TakeScreenshotAsync("theme-picker");
         await ClickAsync(".appearance [value=pine]");
         await ClickAsync(".appearance [name=transparent]");
@@ -369,13 +410,26 @@ internal sealed class Smoke : Form
         await WaitFor(".appearance [name=blur]:enabled");
         if (supported) Require(backdrop.Apply(Handle, backdrop.Current, reset: true), "rebuild glass after a system change");
         await ClickAsync(".appearance [name=edge][value=gray]");
-        await SetLevelAsync("blur", 100);
+        foreach (var level in new[] { 10, 25, 50, 75, 100 })
+        {
+            await SetLevelAsync("blur", level);
+            Require(backdrop.Current.Blur == level && backdrop.Current.Transparency == 50,
+                $"blur {level}% is independent of transparency");
+        }
         await SetLevelAsync("transparency", 80);
         await ClickAsync(".appearance [value=light]");
         await ClickAsync(".appearance [value=sage]");
         await WaitFor("#root[data-theme=pine][data-mode=light][data-accent=sage] .theme-dot[data-mode=light]");
+        await AssertEdgePickerAsync(backdrop.Current);
         await TakeScreenshotAsync("light-picker");
-        if (supported) await WaitFor("html[data-glass=on]");
+        if (supported)
+        {
+            await WaitFor("html[data-glass=on]");
+            Require(await Web.ExecuteScriptAsync("""
+                [...document.querySelectorAll('.feed:not([inert]) :is(.row,h2),.footer')].every(element =>
+                    getComputedStyle(element).backgroundColor === 'rgba(0, 0, 0, 0)')
+                """) == "true", "continuous glass under the list and footer");
+        }
         Require(backdrop.Current == new PanelAppearance("pine", true, 80, "sage", "light", 100, true) && storage.Read<PanelAppearance>() == null,
             "preview without saving");
         await ClickAsync(".appearance .minor");

@@ -39,11 +39,11 @@ internal sealed class PanelBackdrop : IAsyncDisposable
                 Marshal.ThrowExceptionForHR(DwmExtendFrameIntoClientArea(window, new Margins(-1)));
                 glass.Attach(window);
             }
-            glass.SetBlur(appearance.Blur);
+            glass.Update(appearance, GetDpiForWindow(window));
             return true;
         }
         catch (Exception e) when (e is COMException or UnauthorizedAccessException or InvalidOperationException
-            or ArgumentException or NotSupportedException)
+            or ArgumentException or NotSupportedException or InvalidCastException)
         {
             Disable();
             return false;
@@ -73,6 +73,9 @@ internal sealed class PanelBackdrop : IAsyncDisposable
     {
         public readonly int Left = size, Right = size, Top = size, Bottom = size;
     }
+
+    [DllImport("user32.dll")]
+    private static extern uint GetDpiForWindow(IntPtr window);
 
     [DllImport("dwmapi.dll")]
     private static extern int DwmExtendFrameIntoClientArea(IntPtr window, in Margins margins);
